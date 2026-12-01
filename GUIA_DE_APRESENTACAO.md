@@ -1434,7 +1434,7 @@ Usar Bootstrap ou Tailwind geraria o estilo automaticamente, mas o código CSS r
 | 03    | Modelagem de dados e localStorage                | ✅ Concluída   |
 | 03.1  | Refinamento do armazenamento local               | ✅ Concluída   |
 | 03.2  | Preservação de conteúdo inválido                 | ✅ Concluída   |
-| 04    | CRUD de locais e técnicos                        | 🔧 Pendente    |
+| 04    | CRUD de locais e técnicos                        | ✅ Concluída    |
 | 05    | CRUD de equipamentos                             | 🔧 Pendente    |
 | 06    | CRUD de manutenções                              | 🔧 Pendente    |
 | 07    | Dashboard e histórico                            | 🔧 Pendente    |
