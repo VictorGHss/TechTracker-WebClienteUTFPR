@@ -60,32 +60,52 @@
         <h3 id="titulo-acoes-manut" class="sr-only">Filtros e ações</h3>
 
         <div class="acoes-filtros">
-          <label for="filtro-estado-manut">Situação</label>
-          <select id="filtro-estado-manut" name="filtro-estado-manut" disabled>
-            <option value="">Todas</option>
-            <option value="aberta">Aberta</option>
-            <option value="em_andamento">Em andamento</option>
-            <option value="concluida">Concluída</option>
-            <option value="cancelada">Cancelada</option>
-          </select>
+          <div class="campo-filtro">
+            <label for="filtro-estado-manut">Situação</label>
+            <select id="filtro-estado-manut" name="filtro-estado-manut">
+              <option value="">Todas</option>
+              <option value="aberta">Aberta</option>
+              <option value="em_andamento">Em andamento</option>
+              <option value="concluida">Concluída</option>
+              <option value="cancelada">Cancelada</option>
+            </select>
+          </div>
 
-          <label for="filtro-prioridade-manut">Prioridade</label>
-          <select id="filtro-prioridade-manut" name="filtro-prioridade-manut" disabled>
-            <option value="">Todas</option>
-            <option value="critica">Crítica</option>
-            <option value="alta">Alta</option>
-            <option value="media">Média</option>
-            <option value="baixa">Baixa</option>
-          </select>
+          <div class="campo-filtro">
+            <label for="filtro-prioridade-manut">Prioridade</label>
+            <select id="filtro-prioridade-manut" name="filtro-prioridade-manut">
+              <option value="">Todas</option>
+              <option value="critica">Crítica</option>
+              <option value="alta">Alta</option>
+              <option value="media">Média</option>
+              <option value="baixa">Baixa</option>
+            </select>
+          </div>
         </div>
 
-        <!-- Botão sem comportamento nesta etapa — JavaScript será adicionado na Etapa 06 -->
         <div class="acoes-botoes">
-          <button type="button" id="btn-nova-manutencao" disabled>
+          <button type="button" id="btn-nova-manutencao">
             Nova manutenção
           </button>
         </div>
       </section>
+
+      <!-- Mensagem de feedback das operações de manutenção -->
+      <p
+        id="feedback-manutencoes"
+        class="mensagem-feedback"
+        role="status"
+        aria-live="polite"
+        hidden
+      ></p>
+
+      <!-- Aviso exibido quando faltam equipamentos elegíveis ou técnicos ativos -->
+      <p
+        id="aviso-prerequisitos-manut"
+        class="mensagem-feedback aviso"
+        role="status"
+        hidden
+      ></p>
 
       <!-- Tabela de manutenções -->
       <section id="secao-tabela-manutencoes" aria-labelledby="titulo-tabela-manut">
@@ -96,7 +116,12 @@
           Nenhuma manutenção cadastrada. As ordens de manutenção aparecerão nesta tabela após o registro.
         </p>
 
-        <!-- Tabela — será preenchida e exibida pelo manutencoes.js -->
+        <!-- Estado sem resultados para os filtros selecionados -->
+        <p class="estado-vazio" id="msg-sem-resultados-manut" hidden>
+          Nenhuma manutenção encontrada para os filtros selecionados.
+        </p>
+
+        <!-- Tabela — preenchida e exibida pelo manutencoes.js -->
         <div class="tabela-wrapper" id="wrapper-tabela-manutencoes" hidden>
           <table id="tabela-manutencoes">
             <thead>
@@ -119,10 +144,152 @@
       </section>
 
       <!-- Painel de formulário — aparece ao criar ou editar uma manutenção -->
-      <!-- Será controlado pelo manutencoes.js na Etapa 06 -->
       <section id="painel-formulario-manutencao" aria-labelledby="titulo-form-manut" hidden>
         <h3 id="titulo-form-manut">Registrar manutenção</h3>
-        <p>O formulário de registro e edição de manutenções será implementado na Etapa 06.</p>
+
+        <form id="form-manutencao" novalidate>
+          <!-- Campo oculto para armazenar o ID durante edição -->
+          <input type="hidden" id="manutencao-id" value="">
+
+          <div class="form-grade">
+            <div class="grupo-campo">
+              <label for="manutencao-equipamento">Equipamento <span aria-hidden="true">*</span></label>
+              <select
+                id="manutencao-equipamento"
+                name="manutencao-equipamento"
+                required
+                aria-required="true"
+                aria-describedby="manutencao-equipamento-erro manutencao-equipamento-ajuda"
+              >
+                <option value="">Selecione um equipamento…</option>
+              </select>
+              <p class="campo-ajuda" id="manutencao-equipamento-ajuda">
+                Somente equipamentos ativos e sem manutenção ativa podem abrir uma nova ordem.
+                Após o registro, o equipamento não pode ser trocado (cancele e abra uma nova ordem se necessário).
+              </p>
+              <span class="campo-erro" id="manutencao-equipamento-erro" aria-live="polite"></span>
+            </div>
+
+            <div class="grupo-campo">
+              <label for="manutencao-tecnico">Técnico responsável <span aria-hidden="true">*</span></label>
+              <select
+                id="manutencao-tecnico"
+                name="manutencao-tecnico"
+                required
+                aria-required="true"
+                aria-describedby="manutencao-tecnico-erro"
+              >
+                <option value="">Selecione um técnico…</option>
+              </select>
+              <span class="campo-erro" id="manutencao-tecnico-erro" aria-live="polite"></span>
+            </div>
+
+            <div class="grupo-campo">
+              <label for="manutencao-tipo">Tipo <span aria-hidden="true">*</span></label>
+              <select
+                id="manutencao-tipo"
+                name="manutencao-tipo"
+                required
+                aria-required="true"
+                aria-describedby="manutencao-tipo-erro"
+              >
+                <option value="">Selecione o tipo…</option>
+                <option value="preventiva">Preventiva</option>
+                <option value="corretiva">Corretiva</option>
+                <option value="instalacao">Instalação</option>
+                <option value="outro">Outro</option>
+              </select>
+              <span class="campo-erro" id="manutencao-tipo-erro" aria-live="polite"></span>
+            </div>
+
+            <div class="grupo-campo">
+              <label for="manutencao-prioridade">Prioridade <span aria-hidden="true">*</span></label>
+              <select
+                id="manutencao-prioridade"
+                name="manutencao-prioridade"
+                required
+                aria-required="true"
+                aria-describedby="manutencao-prioridade-erro"
+              >
+                <option value="">Selecione a prioridade…</option>
+                <option value="baixa">Baixa</option>
+                <option value="media">Média</option>
+                <option value="alta">Alta</option>
+                <option value="critica">Crítica</option>
+              </select>
+              <span class="campo-erro" id="manutencao-prioridade-erro" aria-live="polite"></span>
+            </div>
+
+            <div class="grupo-campo">
+              <label for="manutencao-prazo">Prazo</label>
+              <input
+                type="date"
+                id="manutencao-prazo"
+                name="manutencao-prazo"
+                aria-describedby="manutencao-prazo-erro"
+              >
+              <span class="campo-erro" id="manutencao-prazo-erro" aria-live="polite"></span>
+            </div>
+
+            <div class="grupo-campo">
+              <label for="manutencao-custo">Custo (R$)</label>
+              <input
+                type="number"
+                id="manutencao-custo"
+                name="manutencao-custo"
+                min="0"
+                step="0.01"
+                placeholder="Opcional — ex.: 150.00"
+                aria-describedby="manutencao-custo-erro"
+              >
+              <span class="campo-erro" id="manutencao-custo-erro" aria-live="polite"></span>
+            </div>
+
+            <div class="grupo-campo" id="grupo-manutencao-estado" hidden>
+              <label for="manutencao-estado">Situação <span aria-hidden="true">*</span></label>
+              <select
+                id="manutencao-estado"
+                name="manutencao-estado"
+                aria-describedby="manutencao-estado-erro manutencao-estado-ajuda"
+              >
+                <option value="aberta">Aberta</option>
+                <option value="em_andamento">Em andamento</option>
+                <option value="concluida">Concluída</option>
+                <option value="cancelada">Cancelada</option>
+              </select>
+              <p class="campo-ajuda" id="manutencao-estado-ajuda">
+                Manutenções não são excluídas fisicamente para preservar o histórico do equipamento.
+                Para encerrar sem executar o serviço, utilize a situação <strong>Cancelada</strong>.
+              </p>
+              <span class="campo-erro" id="manutencao-estado-erro" aria-live="polite"></span>
+            </div>
+
+            <div class="grupo-campo form-campo-completo">
+              <label for="manutencao-descricao">Descrição do problema ou serviço <span aria-hidden="true">*</span></label>
+              <textarea
+                id="manutencao-descricao"
+                name="manutencao-descricao"
+                rows="3"
+                maxlength="500"
+                placeholder="Descreva o problema relatado ou o serviço a ser executado…"
+                required
+                aria-required="true"
+                aria-describedby="manutencao-descricao-erro"
+              ></textarea>
+              <span class="campo-erro" id="manutencao-descricao-erro" aria-live="polite"></span>
+            </div>
+          </div>
+
+          <p class="campo-ajuda">
+            Toda manutenção registrada fica vinculada ao histórico do equipamento e não é apagada fisicamente;
+            ela pode ser editada, concluída ou cancelada.
+          </p>
+
+          <div class="form-acoes">
+            <button type="submit" id="btn-salvar-manutencao">Salvar</button>
+            <button type="button" id="btn-cancelar-manutencao" class="btn-secundario">Cancelar</button>
+          </div>
+        </form>
       </section>
 
     </main>
@@ -136,6 +303,6 @@
   <script src="js/dados.js" defer></script>
   <script src="js/funcoes.js" defer></script>
   <script src="js/armazenamento.js" defer></script>
-  <!-- manutencoes.js será adicionado na Etapa 06 -->
+  <script src="js/manutencoes.js" defer></script>
 </body>
 </html>

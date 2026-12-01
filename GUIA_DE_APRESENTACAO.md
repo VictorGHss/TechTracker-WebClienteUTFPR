@@ -1420,9 +1420,159 @@ Se o `id` não for informado ou não existir, a página mantém a seção de est
 - Os indicadores do **Dashboard** e a visão do **histórico global** serão implementados na **Etapa 07**.
 - **Relatórios e backup JSON** ficam na **Etapa 08**, e a geração de **QR Code** na **Etapa 09**.
 
-### 6.6 Manutenções
+### 6.6 Manutenções ✅ Etapa 06
 
-*A ser preenchido na etapa 06 — CRUD de manutenções.*
+A Etapa 06 implementa o gerenciamento completo das ordens de manutenção em `manutencoes.html` e `js/manutencoes.js`, conectando os equipamentos cadastrados na Etapa 05 aos técnicos responsáveis da Etapa 04 e atualizando automaticamente a situação operacional dos ativos.
+
+---
+
+#### Como funcionam o formulário, os `<select>` dinâmicos e o campo custo
+
+Em `manutencoes.html`, o formulário `#form-manutencao` usa `<select>` preenchidos dinamicamente a partir do `localStorage`:
+
+- **No cadastro:** o `<select>` de equipamento lista apenas equipamentos **ativos e sem manutenção ativa** (RN-04 e RN-05), e o `<select>` de técnico lista apenas **técnicos ativos** (RN-06). Quando não existem equipamentos elegíveis ou técnicos ativos, a página exibe avisos com links diretos para `equipamentos.html` e `cadastros.html`.
+- **Na edição:** o campo de equipamento fica desabilitado e preservado (pois a ordem pertence àquele patrimônio), o campo **Situação** aparece para permitir a transição entre `aberta`, `em_andamento`, `concluida` e `cancelada`, e caso o técnico atual tenha sido inativado posteriormente, ele permanece selecionável com a indicação `(Inativo)`.
+
+O campo **Custo** é opcional e sempre armazenado como número (`number`), nunca como texto nem `NaN`. Se o usuário limpar o custo na edição, a propriedade `custo` é removida com `delete manutencaoExistente.custo`. Na tabela, o número é formatado apenas na exibição para Real brasileiro (`pt-BR`, `BRL`) com `Intl.NumberFormat`.
+
+---
+
+#### Regras de negócio: RN-04, RN-05 e RN-06
+
+Mesmo com os `<select>` filtrando as opções, todas as regras são validadas novamente em `validarDadosManutencao()` usando os dados mais recentes do `localStorage`:
+
+- **RN-04 (Equipamento elegível):** só permite abrir ou reabrir manutenção para equipamento com `situacaoAdministrativa === "ativo"`. Se o equipamento foi inativado ou descartado depois que a ordem já estava aberta, a edição, conclusão e cancelamento continuam permitidos.
+- **RN-05 (Uma manutenção ativa por equipamento):** verifica se existe outra manutenção com estado `aberta` ou `em_andamento` para o mesmo `equipamentoId`, ignorando o próprio `id` na edição:
+
+```javascript
+function equipamentoPossuiManutencaoAtiva(manutencoes, equipamentoId, idManutencaoIgnorar) {
+    for (var i = 0; i < manutencoes.length; i++) {
+        var man = manutencoes[i];
+        if (idManutencaoIgnorar && man.id === idManutencaoIgnorar) {
+            continue;
+        }
+        if (
+            man.equipamentoId === equipamentoId &&
+            ESTADOS_ATIVOS_MANUTENCAO.indexOf(man.estado) !== -1
+        ) {
+            return true;
+        }
+    }
+    return false;
+}
+```
+
+- **RN-06 (Técnico ativo):** não permite abrir nova manutenção, trocar o técnico ou reabrir serviço para um técnico com `ativo === false`.
+
+---
+
+#### Por que manutenções não são excluídas fisicamente?
+
+Toda manutenção registrada cria eventos históricos (`manutencao_aberta`, `manutencao_atualizada`, `manutencao_concluida`, `manutencao_cancelada`) ligados ao equipamento. Se a manutenção fosse removida do array `dados.dados.manutencoes`, o histórico ficaria com referências órfãs.
+
+Por isso, não existe botão de exclusão física em `manutencoes.html`. Para encerrar um serviço sem executá-lo, o usuário utiliza **Cancelar**, que pede confirmação com `window.confirm()`, altera o estado para `cancelada` e grava o evento `manutencao_cancelada` preservando o registro.
+
+---
+
+#### Cálculo de atraso sem erro de fuso horário (RN-09)
+
+Uma manutenção é considerada atrasada somente quando está `aberta` ou `em_andamento`, possui `prazo` preenchido e esse prazo é anterior à data local atual. Para evitar deslocamentos de fuso causados por `new Date("YYYY-MM-DD")`, montamos a data atual localmente no formato `"YYYY-MM-DD"` e comparamos como texto:
+
+```javascript
+function obterDataAtualIsoLocal() {
+    var hoje = new Date();
+    var ano = hoje.getFullYear();
+    var mes = String(hoje.getMonth() + 1).padStart(2, "0");
+    var dia = String(hoje.getDate()).padStart(2, "0");
+    return ano + "-" + mes + "-" + dia;
+}
+
+TechTrack.manutencaoEstaAtrasada = function (manutencao, dataAtualIso) {
+    if (!manutencao || !manutencao.prazo) {
+        return false;
+    }
+    if (ESTADOS_ATIVOS_MANUTENCAO.indexOf(manutencao.estado) === -1) {
+        return false;
+    }
+    var prazoTexto = String(manutencao.prazo).trim();
+    if (!dataIsoManutencaoValida(prazoTexto)) {
+        return false;
+    }
+    var referencia = dataAtualIso || obterDataAtualIsoLocal();
+    return prazoTexto < referencia;
+};
+```
+
+Quando `TechTrack.manutencaoEstaAtrasada(manutencao)` retorna `true`, a tabela exibe a badge vermelha `.badge-atrasada` (`Atrasada`) ao lado do prazo. Manutenções concluídas, canceladas, sem prazo ou com prazo igual ao dia de hoje nunca aparecem como atrasadas.
+
+---
+
+#### Eventos históricos e gravação atômica no `localStorage`
+
+Cada operação modifica o array `dados.dados.manutencoes` e adiciona o evento correspondente em `dados.dados.eventos`, salvando tudo em **uma única chamada** a `TechTrack.salvarDados(dados)`:
+
+- **Cadastro:** grava `manutencao_aberta` com `equipamentoId`, `manutencaoId`, tipo, prioridade, técnico e prazo/custo.
+- **Edição geral ou mudança para `em_andamento`:** grava `manutencao_atualizada` com `dados.antes` e `dados.depois`. Se nenhum campo mudar, nenhum evento é criado.
+- **Mudança para `concluida`:** prioriza um único evento `manutencao_concluida` (evitando redundância com `manutencao_atualizada`), registrando estado anterior, novo estado e custo.
+- **Mudança para `cancelada` (edição ou botão Cancelar):** grava `manutencao_cancelada`.
+
+---
+
+#### Integração automática com os equipamentos
+
+Não há nenhum código manual em `manutencoes.js` alterando o campo de situação do equipamento. Como a situação operacional é calculada em tempo de execução por `TechTrack.calcularSituacaoOperacional()` (Etapa 05):
+
+- Assim que uma manutenção é aberta (ou colocada `em_andamento`), o equipamento passa automaticamente a aparecer como **Em manutenção** em `equipamentos.html` e `equipamento.html`.
+- Assim que a manutenção é **Concluída** ou **Cancelada**, o equipamento volta automaticamente para **Operacional**, e toda a movimentação já aparece na tabela de manutenções e no histórico de `equipamento.html?id=...`.
+
+---
+
+#### Conceitos das aulas aplicados na Etapa 06
+
+| Conceito da aula | Onde aparece na Etapa 06 |
+|---|---|
+| Formulários HTML e validação (aula 3) | `<form novalidate>`, `<select>`, `<input type="date|number">`, `<textarea>` e erros inline |
+| Flexbox, Grid e Badges CSS (aulas 5 e 6) | `.campo-filtro`, `.form-grade`, `.form-campo-completo`, `.badge-atrasada` |
+| Arrays, objetos e funções (aula 7) | Relacionamentos `equipamentoId`/`tecnicoId`, filtros simultâneos e cálculo de atraso |
+| Internacionalização e datas (aula 7) | `Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" })` e comparação ISO local |
+| Eventos e DOM seguro (aulas 8.1 e 8.2) | `DOMContentLoaded`, `submit`, `click`, `change`, `createElement` e `textContent` (sem `innerHTML`) |
+| JSON e Web Storage (aulas 9.1 e 9.2) | Persistência atômica de manutenção + evento via `TechTrack.carregarDados()` e `TechTrack.salvarDados()` |
+
+---
+
+#### Roteiro de demonstração — Manutenções
+
+**Preparação:** ter ao menos um equipamento ativo (Etapa 05) e um técnico ativo (Etapa 04) cadastrados.
+
+1. Abrir `manutencoes.html` e clicar em **Nova manutenção** — mostrar que apenas equipamentos elegíveis e técnicos ativos aparecem nos `<select>`.
+2. Registrar uma manutenção corretiva de prioridade **Alta** com prazo passado (ex.: mês anterior) e custo `150.00` — mostrar a linha na tabela com badge **Aberta**, custo `R$ 150,00` e badge **Atrasada**.
+3. Clicar no link do equipamento na tabela para abrir `equipamento.html?id=...` — mostrar que a situação operacional mudou automaticamente para **Em manutenção**, a manutenção aparece na tabela da página e o evento `manutencao_aberta` consta no histórico.
+4. Voltar a `manutencoes.html`, tentar clicar em **Nova manutenção** — mostrar que aquele equipamento não aparece mais disponível (RN-05).
+5. Testar os filtros de **Situação** e **Prioridade** juntos (incluindo combinação sem resultados).
+6. Clicar em **Editar**, passar a situação para **Em andamento** e salvar — mostrar a badge atualizada.
+7. Editar novamente, informar o custo final `180.00` e alterar a situação para **Concluída** — mostrar que o botão **Cancelar** desaparece e o selo **Atrasada** deixa de ser exibido.
+8. Abrir `equipamento.html` novamente — mostrar que o equipamento retornou automaticamente para **Operacional** e que os eventos `manutencao_atualizada` e `manutencao_concluida` foram registrados no histórico.
+
+---
+
+#### Possíveis perguntas do professor e respostas
+
+- **Como o sistema impede duas manutenções ativas no mesmo equipamento?**
+  Antes de salvar (no cadastro, edição ou reabertura), `equipamentoPossuiManutencaoAtiva()` percorre `dados.dados.manutencoes` procurando outro registro com o mesmo `equipamentoId` em estado `aberta` ou `em_andamento` (RN-05).
+- **Por que o atraso não usa `new Date(manutencao.prazo)` direto?**
+  Porque em JavaScript `new Date("2026-12-01")` é interpretado como meia-noite UTC, o que no fuso do Brasil (UTC-3) vira 21h do dia anterior. Comparar strings `"YYYY-MM-DD"` com a data local elimina esse erro.
+- **Por que não existe botão Excluir nas manutenções?**
+  Para preservar a integridade do histórico do equipamento: cada manutenção gera eventos ligados ao seu ID. Cancelar muda o estado para `cancelada` mantendo o registro consultável.
+- **Como a situação do equipamento muda sozinha para "Em manutenção"?**
+  Ela nunca é gravada no objeto do equipamento. Tanto a listagem quanto os detalhes chamam `TechTrack.calcularSituacaoOperacional(equipamento, manutencoes)`, que verifica em tempo real se existe manutenção ativa.
+
+---
+
+#### Limitações atuais (previstas para as próximas etapas)
+
+- Os indicadores numéricos do **Dashboard** (incluindo contador de manutenções abertas e atrasadas) e o **histórico global** serão implementados na **Etapa 07**.
+- Os **relatórios tabulares** (manutenções por situação, custos totais) e o **backup JSON** entram na **Etapa 08**.
+- A geração de **QR Code e etiquetas** entra na **Etapa 09**.
 
 ### 6.7 Histórico
 
@@ -1681,7 +1831,7 @@ Usar Bootstrap ou Tailwind geraria o estilo automaticamente, mas o código CSS r
 | 03.2  | Preservação de conteúdo inválido                 | ✅ Concluída   |
 | 04    | CRUD de locais e técnicos                        | ✅ Concluída    |
 | 05    | CRUD de equipamentos                             | ✅ Concluída    |
-| 06    | CRUD de manutenções                              | 🔧 Pendente    |
+| 06    | CRUD de manutenções                              | ✅ Concluída    |
 | 07    | Dashboard e histórico                            | 🔧 Pendente    |
 | 08    | Relatórios e backup                              | 🔧 Pendente    |
 | 09    | QR Code e etiquetas                              | 🔧 Pendente    |
@@ -1689,5 +1839,5 @@ Usar Bootstrap ou Tailwind geraria o estilo automaticamente, mas o código CSS r
 
 ---
 
-*Última atualização: Etapa 05 — CRUD de equipamentos.*
+*Última atualização: Etapa 06 — CRUD de manutenções.*
 *Este documento será expandido a cada etapa de implementação.*

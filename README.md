@@ -46,7 +46,7 @@ TechTrack/
 │   ├── armazenamento.js    # carregarDados() e salvarDados() ✅
 │   ├── cadastros.js        # CRUD de locais e técnicos ✅
 │   ├── equipamentos.js     # CRUD de equipamentos, filtros, histórico e detalhes ✅
-│   ├── manutencoes.js      # Lógica de manutenções (Etapa 06)
+│   ├── manutencoes.js      # CRUD de manutenções, atrasos, filtros e histórico ✅
 │   ├── dashboard.js        # Indicadores do painel (Etapa 07)
 │   └── relatorios.js       # Relatórios e backup (Etapa 08)
 │
@@ -92,7 +92,7 @@ TechTrack/
 | 03.2  | Preservação de conteúdo inválido                 | ✅ Concluída   |
 | 04    | CRUD de locais e técnicos                        | ✅ Concluída   |
 | 05    | CRUD de equipamentos                             | ✅ Concluída   |
-| 06    | CRUD de manutenções                              | 🔧 Pendente    |
+| 06    | CRUD de manutenções                              | ✅ Concluída   |
 | 07    | Dashboard e histórico                            | 🔧 Pendente    |
 | 08    | Relatórios e backup                              | 🔧 Pendente    |
 | 09    | QR Code e etiquetas                              | 🔧 Pendente    |
@@ -115,7 +115,7 @@ A forma recomendada é usar um servidor estático local, como a extensão **Live
 
 A abertura direta via `file://` (clicando duas vezes no arquivo) pode funcionar na maioria dos navegadores, mas o comportamento do localStorage pode variar. Recomenda-se o servidor estático local para evitar inconsistências.
 
-> **Situação atual (Etapa 05 concluída):** a camada de dados, os cadastros auxiliares (`cadastros.js`) e o gerenciamento completo de equipamentos (`equipamentos.js`) estão funcionando, incluindo validações (RN-01, RN-02, RN-03, RN-07 e RN-08), pesquisa e filtros combinados, página de detalhes e registro automático de eventos históricos via `localStorage`. O CRUD de manutenções será implementado na Etapa 06.
+> **Situação atual (Etapa 06 concluída):** a camada de dados, os cadastros auxiliares (`cadastros.js`), o gerenciamento de equipamentos (`equipamentos.js`) e o gerenciamento completo de manutenções (`manutencoes.js`) estão funcionando via `localStorage` — incluindo abertura, edição, conclusão e cancelamento (sem exclusão física para preservar o histórico), regras RN-04, RN-05, RN-06 e RN-09 (atrasos), filtros por situação e prioridade, eventos históricos automáticos e integração com a situação operacional dos equipamentos. O Dashboard e o histórico global serão implementados na Etapa 07.
 
 ---
 

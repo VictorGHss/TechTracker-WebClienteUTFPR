@@ -538,7 +538,7 @@ techtrack:data:v1
 | 03.2  | Preservação de conteúdo inválido                 | ✅ Concluída   |
 | 04    | CRUD de locais e técnicos                        | ✅ Concluída   |
 | 05    | CRUD de equipamentos                             | ✅ Concluída   |
-| 06    | CRUD de manutenções                              | 🔧 Pendente    |
+| 06    | CRUD de manutenções                              | ✅ Concluída   |
 | 07    | Dashboard e histórico                            | 🔧 Pendente    |
 | 08    | Relatórios e backup                              | 🔧 Pendente    |
 | 09    | QR Code e etiquetas                              | 🔧 Pendente    |
@@ -921,4 +921,66 @@ O arquivo detecta automaticamente os elementos presentes no DOM em `DOMContentLo
 - **Pesquisa, filtros e detalhes (cenários 34–43):** busca por patrimônio, fabricante/modelo e número de série, filtros isolados e combinados, diferenciação de estado vazio vs sem resultados, página de detalhes completa com histórico mais recente primeiro, estado para ID ausente/inexistente e proteção contra XSS com `textContent`.
 - **Persistência e erros (cenários 44–46):** permanência após recarregar `localStorage`, tratamento de falha de gravação (`QuotaExceededError`) sem falso sucesso e preservação de todas as coleções anteriores.
 
-*Última atualização: Etapa 05 — CRUD de equipamentos.*
+---
+
+## 24. Notas técnicas da Etapa 06
+
+### Arquivos criados e atualizados
+
+- **`js/manutencoes.js`** (criado) — gerenciamento completo das ordens de manutenção em `manutencoes.html`, validações das regras RN-04, RN-05, RN-06 e RN-09, filtros combinados, cancelamento seguro e geração automática de eventos históricos.
+- **`manutencoes.html`** (atualizado) — filtros de situação e prioridade agrupados em `.campo-filtro` e habilitados, botão "Nova manutenção" habilitado, elementos de feedback e aviso de pré-requisitos, estado sem resultados separado do estado vazio, formulário embutido completo e carregamento de `js/manutencoes.js`.
+- **`css/style.css`** (atualizado) — adicionadas `.badge-atrasada`, `.form-campo-completo`, `.celula-prazo` e `.manutencao-custo`, mantendo todos os breakpoints existentes intactos.
+
+### Responsabilidades e funções de `js/manutencoes.js`
+
+O script é carregado somente em `manutencoes.html` após `dados.js`, `funcoes.js` e `armazenamento.js`, sem acessar `localStorage` diretamente e utilizando nomes próprios do módulo sem colisões globais com `cadastros.js` ou `equipamentos.js`.
+
+| Função | Descrição |
+|---|---|
+| `inicializarPaginaManutencoes()` | Registra eventos de formulário, botões e filtros e renderiza a tabela inicial |
+| `obterDataAtualIsoLocal()` | Constrói a data local do navegador em `"YYYY-MM-DD"` sem deslocamento de fuso |
+| `TechTrack.manutencaoEstaAtrasada(manutencao, dataRef)` | Aplica a RN-09 (`aberta`/`em_andamento` com `prazo < dataAtual`) |
+| `formatarMoedaManutencao(valor)` | Formata custo numérico para Real (`pt-BR`, `BRL`) somente na exibição |
+| `equipamentoPossuiManutencaoAtiva(lista, eqId, ignorarId)` | Verifica existência de manutenção ativa para a RN-05 |
+| `atualizarAvisosPrerequisitosManutencao()` | Exibe aviso com links para `equipamentos.html` e `cadastros.html` quando faltam elegíveis |
+| `preencherSelectEquipamentosManutencao()` / `preencherSelectTecnicosManutencao()` | Populam os `<select>` dinamicamente respeitando cadastro vs. edição |
+| `filtrarManutencoes(lista, criterios)` / `renderizarManutencoes()` | Aplicam filtros combinados (situação + prioridade) e diferenciam lista vazia de filtro sem resultado |
+| `criarLinhaManutencao(man, equip, tec)` | Monta `<tr>` com `textContent`, badges, selo `.badge-atrasada`, custo em BRL e link `equipamento.html?id=` |
+| `abrirFormularioNovaManutencao()` / `editarManutencao(id)` / `fecharFormularioManutencao()` | Controlam o formulário embutido, exibindo o campo Situação apenas na edição |
+| `validarDadosManutencao(campos, dados, existente)` | Valida obrigatoriedade, tipos, datas, custo numérico e RN-04, RN-05 e RN-06 |
+| `salvarManutencao(evento)` | Cria ou atualiza a manutenção e persiste manutenção + evento em chamada única |
+| `montarEventoEdicaoManutencao()` | Escolhe o evento específico (`manutencao_concluida`, `manutencao_cancelada` ou `manutencao_atualizada`) sem redundância |
+| `cancelarManutencao(id)` | Solicita confirmação via `window.confirm()`, altera estado para `cancelada` e registra `manutencao_cancelada` |
+
+### Modelo e regras de negócio aplicadas
+
+- **Campos da entidade:** `id`, `equipamentoId`, `tecnicoId`, `tipo` (`preventiva`, `corretiva`, `instalacao`, `outro`), `prioridade` (`baixa`, `media`, `alta`, `critica`), `descricao`, `prazo` (opcional, aceita datas passadas), `custo` (número finito `>= 0` opcional — propriedade ausente ou removida com `delete` quando limpo, nunca `NaN`), `estado` (`aberta`, `em_andamento`, `concluida`, `cancelada`), `criadoEm` e `atualizadoEm`.
+- **Estado inicial:** toda manutenção criada inicia obrigatoriamente em `aberta`.
+- **Vínculo do equipamento na edição:** `equipamentoId` é mantido fixo e bloqueado durante edição; para corrigir uma associação equivocada, cancela-se a ordem e abre-se uma nova.
+- **RN-04 (Equipamento elegível):** exige `situacaoAdministrativa === "ativo"` no cadastro e na reabertura de manutenção encerrada; permite editar, concluir ou cancelar uma manutenção existente mesmo que o equipamento tenha sido inativado/descartado posteriormente.
+- **RN-05 (Uma manutenção ativa por equipamento):** validada no cadastro, na edição e na reabertura consultando os dados mais recentes do `localStorage`, ignorando o próprio `id` na edição; manutenções `concluida` e `cancelada` não bloqueiam novas ordens.
+- **RN-06 (Técnico ativo):** exige `ativo === true` no cadastro, na troca de técnico e na reabertura; permite manter um técnico posteriormente inativado ao editar outros campos (identificado como `(Inativo)` na interface).
+- **RN-09 (Manutenção atrasada):** considerada atrasada somente quando `estado` é `aberta` ou `em_andamento` e `prazo < dataAtualLocal` (`YYYY-MM-DD`); destacada com `.badge-atrasada`.
+
+### Decisão de preservação do histórico (sem exclusão física)
+
+Manutenções **não possuem exclusão física** no TechTrack. Como cada abertura gera o evento `manutencao_aberta` vinculado ao equipamento e à manutenção, apagar registros do array `dados.dados.manutencoes` quebraria a rastreabilidade histórica. A interface oferece apenas **Editar**, conclusão via edição (`concluida`) e **Cancelar** (`cancelada`), explicando claramente essa política ao usuário.
+
+### Eventos históricos e integração com equipamentos
+
+- **`manutencao_aberta`:** gerado no cadastro com `equipamentoId`, `manutencaoId`, tipo, prioridade, técnico, descrição e prazo/custo quando informados.
+- **`manutencao_atualizada`:** gerado em edições gerais (incluindo transição para `em_andamento` ou reabertura) com `dados.antes` e `dados.depois`. Edições sem mudança real não geram evento.
+- **`manutencao_concluida`:** priorizado quando o estado muda para `concluida`, incluindo custo e alterações realizadas, sem duplicar com `manutencao_atualizada`.
+- **`manutencao_cancelada`:** priorizado quando o estado muda para `cancelada` (via edição ou botão Cancelar).
+- **Integração automática:** `equipamento.html` exibe automaticamente as manutenções vinculadas com nome do técnico, prazo e badge, e `TechTrack.calcularSituacaoOperacional()` alterna a situação operacional do equipamento entre `em_manutencao` e `operacional` sem armazenar esse estado manualmente.
+
+### Testes executados (Node.js) — Etapa 06
+
+24 blocos de testes automatizados (cobrindo todos os 52 cenários especificados) + regressão completa da Etapa 05 (32 blocos), executados em Node.js com mocks isolados de DOM e `localStorage`, todos aprovados (`24 passaram, 0 falharam` na Etapa 06 e `32 passaram, 0 falharam` na regressão da Etapa 05):
+
+- **Cadastro (cenários 1–17):** cadastro válido, estado inicial `aberta`, rejeição de equipamento inexistente/inativo/descartado/com manutenção ativa, rejeição de técnico inexistente/inativo, validação de tipo/prioridade/descrição/prazo/custo, aceitação de prazo passado e custo vazio sem `NaN`, geração de `manutencao_aberta`.
+- **Edição e relacionamentos (cenários 18–36):** preservação de `id`, `criadoEm` e `equipamentoId`, atualização de `atualizadoEm`, remoção de `custo` ao limpar, zero eventos quando nada muda, geração de `manutencao_atualizada`, `manutencao_concluida` e `manutencao_cancelada`, reabertura validando RN-04 e RN-05, conclusão em equipamento posteriormente inativado, troca/manutenção de técnico respeitando RN-06, liberação após conclusão/cancelamento e preservação integral dos registros.
+- **Atrasos (cenários 37–42):** `aberta` e `em_andamento` vencidas, `concluida` e `cancelada` vencidas, sem prazo e prazo igual à data atual.
+- **Integração, filtros, persistência e XSS (cenários 43–52):** integração direta com `js/equipamentos.js` em `equipamento.html?id=...` e `TechTrack.calcularSituacaoOperacional()`, filtros combinados de situação e prioridade, diferenciação entre vazio e sem resultados, persistência após recarregar, preservação de eventos anteriores, tratamento de falha `QuotaExceededError` sem falso sucesso e renderização segura via `textContent`.
+
+*Última atualização: Etapa 06 — CRUD de manutenções.*
