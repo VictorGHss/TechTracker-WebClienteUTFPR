@@ -55,6 +55,15 @@
 
     <main id="conteudo-principal">
 
+      <!-- Mensagem de erro de leitura do armazenamento local -->
+      <p
+        id="feedback-dashboard"
+        class="mensagem-feedback"
+        role="status"
+        aria-live="polite"
+        hidden
+      ></p>
+
       <!-- Indicadores de equipamentos -->
       <section id="indicadores-equipamentos" aria-labelledby="titulo-equip">
         <h3 id="titulo-equip">Equipamentos</h3>
@@ -112,7 +121,7 @@
         </p>
 
         <!-- A lista de eventos será inserida pelo dashboard.js -->
-        <ul class="lista-eventos" id="lista-eventos" aria-live="polite"></ul>
+        <ul class="lista-eventos" id="lista-eventos" aria-live="polite" hidden></ul>
       </section>
 
     </main>
@@ -126,6 +135,6 @@
   <script src="js/dados.js" defer></script>
   <script src="js/funcoes.js" defer></script>
   <script src="js/armazenamento.js" defer></script>
-  <!-- dashboard.js será adicionado na Etapa 07 -->
+  <script src="js/dashboard.js" defer></script>
 </body>
 </html>

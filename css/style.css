@@ -1140,6 +1140,11 @@ tbody tr:hover {
   color: var(--cor-texto-sec);
 }
 
+.evento-equipamento {
+  font-size: 0.82rem;
+  color: var(--cor-texto-sec);
+}
+
 /* Exibição de prazo com selo de atraso e custo na tabela de manutenções */
 .celula-prazo {
   display: flex;

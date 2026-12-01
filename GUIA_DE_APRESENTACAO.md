@@ -1574,9 +1574,164 @@ Não há nenhum código manual em `manutencoes.js` alterando o campo de situaç�
 - Os **relatórios tabulares** (manutenções por situação, custos totais) e o **backup JSON** entram na **Etapa 08**.
 - A geração de **QR Code e etiquetas** entra na **Etapa 09**.
 
-### 6.7 Histórico
+### 6.7 Dashboard e Histórico ✅ Etapa 07
 
-*A ser preenchido na etapa 07 — Dashboard e histórico.*
+#### O que é um Dashboard e por que os indicadores não são salvos?
+
+O **Dashboard** (`index.html`) é o painel inicial de consulta do TechTrack. Ele resume em poucos números o estado atual do parque de equipamentos, das manutenções e dos alertas de garantia, além de mostrar as 10 atividades mais recentes do sistema.
+
+Uma regra fundamental do projeto é que **nenhum indicador calculado é salvo no `localStorage`**. Se o total de equipamentos ou o número de manutenções atrasadas fosse guardado manualmente, qualquer falha ou mudança de data deixaria os números desatualizados. Em `js/dashboard.js`, tudo é recalculado em tempo real toda vez que `index.html` é carregado, em modo estritamente **somente leitura**.
+
+---
+
+#### Como os indicadores são calculados a partir dos arrays
+
+A função `calcularIndicadoresDashboard()` percorre os arrays `dados.dados.equipamentos` e `dados.dados.manutencoes` reutilizando diretamente as regras centrais de `js/funcoes.js`:
+
+```javascript
+for (var i = 0; i < equipamentos.length; i++) {
+    var equip = equipamentos[i];
+    var situacaoOp = TechTrack.calcularSituacaoOperacional(equip, manutencoes);
+
+    if (situacaoOp === "operacional") {
+        totalOperacionais++;
+    } else if (situacaoOp === "em_manutencao") {
+        totalEmManutencao++;
+    }
+
+    // RN-10: hoje <= dataGarantia <= hoje + 30 dias
+    if (TechTrack.garantiaProximaDoVencimento(equip, dataReferenciaIso)) {
+        totalGarantiasVencendo++;
+    }
+}
+```
+
+Para os indicadores de manutenção:
+- **Abertas (`#total-manut-abertas`):** conta estritamente `manut.estado === "aberta"` (não mistura `em_andamento`).
+- **Atrasadas (`#total-manut-atrasadas`):** reutiliza `TechTrack.manutencaoEstaAtrasada(manut)` (**RN-09**).
+
+---
+
+#### Refatoração arquitetural: por que `manutencaoEstaAtrasada()` foi movida para `funcoes.js`
+
+Na Etapa 06, `TechTrack.manutencaoEstaAtrasada()` havia sido criada dentro de `js/manutencoes.js`. Como `index.html` não carrega `manutencoes.js` — e não faz sentido carregar um módulo inteiro de formulário só para reutilizar uma função, nem copiar e colar o código em dois lugares —, a função foi movida para `js/funcoes.js`, que já é carregado em todas as páginas.
+
+Assim, existe uma única fonte de verdade para:
+- `TechTrack.calcularSituacaoOperacional()` (**RN-08**)
+- `TechTrack.manutencaoEstaAtrasada()` (**RN-09**)
+- `TechTrack.garantiaProximaDoVencimento()` (**RN-10**)
+
+---
+
+#### Cálculo de garantias vencendo nos próximos 30 dias (RN-10)
+
+Para evitar erros de fuso horário ao comparar datas civis (`"YYYY-MM-DD"`), `js/funcoes.js` constrói a data local atual com `obterDataAtualIsoLocal()` e calcula o 30º dia com `somarDiasDataIsoLocal(hojeIso, 30)`:
+
+```javascript
+TechTrack.garantiaProximaDoVencimento = function (equipamento, dataAtualIso) {
+    if (!equipamento || !equipamento.dataGarantia) {
+        return false;
+    }
+
+    var garantiaTexto = String(equipamento.dataGarantia).trim();
+    if (!TechTrack.dataIsoValida(garantiaTexto)) {
+        return false;
+    }
+
+    var hojeIso = (dataAtualIso && TechTrack.dataIsoValida(dataAtualIso))
+        ? dataAtualIso.trim()
+        : TechTrack.obterDataAtualIsoLocal();
+    var limiteIso = TechTrack.somarDiasDataIsoLocal(hojeIso, 30);
+
+    return garantiaTexto >= hojeIso && garantiaTexto <= limiteIso;
+};
+```
+
+O intervalo é inclusivo (`hoje <= dataGarantia <= hoje + 30 dias`): inclui quem vence hoje e quem vence exatamente no 30º dia, e exclui garantias já vencidas, além de 30 dias, vazias ou inválidas.
+
+---
+
+#### Ordenação do histórico global, `slice()` e renderização segura
+
+O histórico global lê todos os 8 tipos de evento em `dados.dados.eventos`. Antes de ordenar, criamos uma **cópia** do array para não alterar a ordem original salva no `localStorage`, ordenamos do timestamp mais recente para o mais antigo (desempatando pelo índice original) e limitamos aos **10** registros mais recentes com `.slice(0, limite)`:
+
+```javascript
+var copia = [];
+for (var i = 0; i < eventos.length; i++) {
+    copia.push({ evento: eventos[i], indice: i });
+}
+
+copia.sort(function (a, b) {
+    var tempoA = new Date(a.evento.criadoEm).getTime() || 0;
+    var tempoB = new Date(b.evento.criadoEm).getTime() || 0;
+    if (tempoB !== tempoA) {
+        return tempoB - tempoA;
+    }
+    return b.indice - a.indice;
+});
+
+var selecionados = copia.slice(0, limite);
+```
+
+Cada atividade é montada com `document.createElement()` e `textContent` (proteção contra XSS). Se o evento possui `equipamentoId` e o equipamento existe na base atual, é gerado um link `equipamento.html?id=...` usando `encodeURIComponent()`; caso o equipamento não exista mais, apenas o texto da descrição e a data formatada são exibidos, sem link quebrado.
+
+---
+
+#### Tratamento de estados vazios e erros com `try/catch`
+
+```javascript
+var dados;
+try {
+    dados = TechTrack.carregarDados();
+} catch (erro) {
+    exibirErroDashboard("Não foi possível carregar os dados do Dashboard: " + detalhe);
+    return;
+}
+```
+
+- **Sistema vazio, leitura bem-sucedida:** todos os 6 cards exibem `0` e `#msg-sem-atividades` permanece visível.
+- **Erro de leitura (JSON corrompido ou `localStorage` indisponível):** o `catch` exibe `#feedback-dashboard` em destaque de erro e **mantém os traços `—`** nos cards, evitando mostrar zeros falsos e preservando o conteúdo original intacto.
+
+---
+
+#### Conceitos das aulas aplicados na Etapa 07
+
+| Conceito da aula | Onde aparece na Etapa 07 |
+|---|---|
+| Arrays: iteração, `sort()` e `slice()` (aula 7) | Contagem dos indicadores, ordenação sem mutar o original e limite de 10 atividades |
+| Reutilização de funções (aula 7) | Centralização de RN-08, RN-09 e RN-10 em `js/funcoes.js` |
+| Datas locais e comparações ISO (aula 7) | `obterDataAtualIsoLocal()` e `somarDiasDataIsoLocal()` sem deslocamento de fuso |
+| Manipulação segura do DOM (aula 8.2) | Atualização dos cards e construção de `#lista-eventos` com `createElement` e `textContent` |
+| Tratamento de exceções (`try/catch`) e Web Storage (aula 9.2) | Leitura somente-consulta via `TechTrack.carregarDados()` com preservação de erros |
+
+---
+
+#### Roteiro de demonstração — Dashboard e Histórico
+
+1. Abrir `index.html` com o sistema limpo — mostrar que todos os 6 indicadores exibem `0` e a mensagem de nenhuma atividade aparece.
+2. Cadastrar um local em `cadastros.html` e dois equipamentos em `equipamentos.html` (um com garantia vencendo nos próximos 15 dias e outro sem garantia).
+3. Voltar ao Dashboard (`index.html`) — mostrar **Total cadastrado: 2**, **Operacionais: 2**, **Garantias vencem em 30 dias: 1** e os dois eventos `equipamento_cadastrado` no histórico com link para `equipamento.html?id=...`.
+4. Abrir uma manutenção atrasada (prazo passado) para um dos equipamentos em `manutencoes.html`.
+5. Voltar ao Dashboard — mostrar **Operacionais: 1**, **Em manutenção: 1**, **Abertas: 1**, **Atrasadas: 1** e o evento `manutencao_aberta` no topo das atividades recentes.
+6. Concluir a manutenção em `manutencoes.html` e voltar ao Dashboard — mostrar **Operacionais: 2**, **Em manutenção: 0**, **Abertas: 0**, **Atrasadas: 0** e o evento `manutencao_concluida` no topo da lista.
+
+---
+
+#### Possíveis perguntas do professor e respostas
+
+- **Por que o Dashboard não salva os números dos cards no `localStorage`?**
+  Porque são dados derivados. Calcular dinamicamente em tempo de leitura garante que os números reflitam sempre o estado real dos arrays e da data de hoje (para atrasos e garantias).
+- **Por que `manutencaoEstaAtrasada()` foi movida de `manutencoes.js` para `funcoes.js`?**
+  Para evitar duplicação de regra de negócio e evitar que `index.html` precisasse carregar todo o script de CRUD de manutenções apenas para contar atrasos.
+- **O que acontece se o `localStorage` estiver corrompido ao abrir o Dashboard?**
+  O `try/catch` captura o erro de `TechTrack.carregarDados()`, mostra uma mensagem clara em `#feedback-dashboard`, não sobrescreve o conteúdo salvo e mantém os cards em `—` para não enganar o usuário com zeros falsos.
+
+---
+
+#### Limitações atuais (previstas para as próximas etapas)
+
+- Os **relatórios tabulares** (inventário, categorias, locais, custos e garantias detalhadas) e o **backup em JSON** serão implementados na **Etapa 08**.
+- A geração de **QR Code e etiquetas** para os equipamentos será implementada na **Etapa 09**.
 
 ### 6.8 Relatórios e Backup
 
@@ -1832,12 +1987,12 @@ Usar Bootstrap ou Tailwind geraria o estilo automaticamente, mas o código CSS r
 | 04    | CRUD de locais e técnicos                        | ✅ Concluída    |
 | 05    | CRUD de equipamentos                             | ✅ Concluída    |
 | 06    | CRUD de manutenções                              | ✅ Concluída    |
-| 07    | Dashboard e histórico                            | 🔧 Pendente    |
+| 07    | Dashboard e histórico                            | ✅ Concluída    |
 | 08    | Relatórios e backup                              | 🔧 Pendente    |
 | 09    | QR Code e etiquetas                              | 🔧 Pendente    |
 | 10    | Testes, refinamento e preparação da apresentação | 🔧 Pendente    |
 
 ---
 
-*Última atualização: Etapa 06 — CRUD de manutenções.*
+*Última atualização: Etapa 07 — Dashboard e histórico.*
 *Este documento será expandido a cada etapa de implementação.*

@@ -539,7 +539,7 @@ techtrack:data:v1
 | 04    | CRUD de locais e técnicos                        | ✅ Concluída   |
 | 05    | CRUD de equipamentos                             | ✅ Concluída   |
 | 06    | CRUD de manutenções                              | ✅ Concluída   |
-| 07    | Dashboard e histórico                            | 🔧 Pendente    |
+| 07    | Dashboard e histórico                            | ✅ Concluída   |
 | 08    | Relatórios e backup                              | 🔧 Pendente    |
 | 09    | QR Code e etiquetas                              | 🔧 Pendente    |
 | 10    | Testes, refinamento e preparação da apresentação | 🔧 Pendente    |
@@ -983,4 +983,42 @@ Manutenções **não possuem exclusão física** no TechTrack. Como cada abertur
 - **Atrasos (cenários 37–42):** `aberta` e `em_andamento` vencidas, `concluida` e `cancelada` vencidas, sem prazo e prazo igual à data atual.
 - **Integração, filtros, persistência e XSS (cenários 43–52):** integração direta com `js/equipamentos.js` em `equipamento.html?id=...` e `TechTrack.calcularSituacaoOperacional()`, filtros combinados de situação e prioridade, diferenciação entre vazio e sem resultados, persistência após recarregar, preservação de eventos anteriores, tratamento de falha `QuotaExceededError` sem falso sucesso e renderização segura via `textContent`.
 
-*Última atualização: Etapa 06 — CRUD de manutenções.*
+---
+
+## 25. Notas técnicas da Etapa 07
+
+### Arquivos criados e atualizados
+
+- **`js/dashboard.js`** (criado) — módulo somente leitura do Dashboard (`index.html`), responsável pelo cálculo dinâmico dos 6 indicadores e renderização do histórico global de atividades recentes.
+- **`js/funcoes.js`** (atualizado — refatoração arquitetural) — centralizou `TechTrack.manutencaoEstaAtrasada()` (RN-09), `TechTrack.garantiaProximaDoVencimento()` (RN-10), `TechTrack.dataIsoValida()`, `TechTrack.obterDataAtualIsoLocal()` e `TechTrack.somarDiasDataIsoLocal()`, tornando essas regras acessíveis em todas as páginas sem dependência cruzada.
+- **`js/manutencoes.js`** (atualizado) — removida a implementação duplicada de `TechTrack.manutencaoEstaAtrasada()` e `obterDataAtualIsoLocal()`; o módulo continua chamando `TechTrack.manutencaoEstaAtrasada()` normalmente.
+- **`index.html`** (atualizado) — adicionado `#feedback-dashboard`, atributo `hidden` inicial em `#lista-eventos` e carregamento de `js/dashboard.js` com `defer` após os três scripts centrais.
+- **`css/style.css`** (atualizado) — adicionada a classe `.evento-equipamento` para a linha de vínculo do equipamento nas atividades recentes.
+
+### Indicadores calculados em tempo de execução
+
+Nenhum indicador é persistido no `localStorage`. Todos são derivados a partir de `TechTrack.carregarDados()`:
+
+| Elemento HTML | Regra / Fórmula |
+|---|---|
+| `#total-equipamentos` | Total de itens em `dados.dados.equipamentos` (ativos, inativos e descartados) |
+| `#total-operacionais` | Equipamentos com `TechTrack.calcularSituacaoOperacional(eq, manutencoes) === "operacional"` (RN-08) |
+| `#total-em-manutencao` | Equipamentos com `TechTrack.calcularSituacaoOperacional(eq, manutencoes) === "em_manutencao"` (RN-08) |
+| `#total-manut-abertas` | Manutenções com `estado === "aberta"` (não inclui `em_andamento`) |
+| `#total-manut-atrasadas` | Manutenções com `TechTrack.manutencaoEstaAtrasada(man) === true` (RN-09) |
+| `#total-garantias-vencendo` | Equipamentos com `TechTrack.garantiaProximaDoVencimento(eq) === true` (RN-10: `hoje <= dataGarantia <= hoje + 30 dias`) |
+
+### Histórico global e tratamento de erros
+
+- **Ordenação e limite:** `obterEventosRecentesDashboard()` cria uma cópia de `dados.dados.eventos` (sem alterar a ordem do array original), ordena por `criadoEm` do mais recente para o mais antigo com desempate determinístico pelo maior índice original e limita a exibição aos **10** eventos mais recentes via `.slice(0, 10)`.
+- **Conteúdo e segurança:** aceita todos os 8 tipos de evento da especificação; exibe descrição, identificação do equipamento com link `equipamento.html?id=...` (via `encodeURIComponent`, somente quando o equipamento existe nos dados atuais) e data/hora formatada por `TechTrack.formatarDataHora()`; renderiza tudo via `createElement` e `textContent` (sem `innerHTML`).
+- **Erros de leitura:** em caso de falha em `TechTrack.carregarDados()` (JSON corrompido, estrutura inválida ou `localStorage` indisponível), `#feedback-dashboard` exibe a mensagem de erro sem substituir os marcadores iniciais `—` por zeros falsos e sem alterar os dados salvos. Quando o carregamento é válido e as coleções estão vazias, todos os indicadores exibem `0` sem realizar escritas desnecessárias.
+
+### Testes executados (Node.js) — Etapa 07
+
+- **Etapa 07 (6 blocos cobrindo os 34 cenários + testes unitários da refatoração de `TechTrack.manutencaoEstaAtrasada()`):** `6 passaram, 0 falharam` — indicadores de equipamentos e manutenções, RN-08/RN-09/RN-10 (hoje, +30 dias, +31 dias, vencida, vazia, inválida e virada de mês sem fuso), histórico global (ordenação, limite de 10, desempate, tipos mistos, links seguros, equipamento inexistente, XSS e imutabilidade), estado vazio com zeros sem escrita desnecessária e erros de leitura preservando `—`.
+- **Regressão Etapa 04 (`js/cadastros.js`):** `2 passaram, 0 falharam`.
+- **Regressão Etapa 05 (`js/equipamentos.js`):** `32 passaram, 0 falharam`.
+- **Regressão Etapa 06 (`js/manutencoes.js` após refatoração de atraso):** `24 passaram, 0 falharam` (52 cenários).
+
+*Última atualização: Etapa 07 — Dashboard e histórico.*

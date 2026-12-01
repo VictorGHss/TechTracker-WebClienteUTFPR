@@ -4,8 +4,11 @@
  * Responsabilidades:
  *   - Funções auxiliares simples reutilizadas pelos demais módulos.
  *   - Geração de identificadores únicos.
- *   - Obtenção e formatação de datas e horários.
- *   - Cálculo da situação operacional de equipamentos (RN-08).
+ *   - Obtenção, validação e formatação de datas e horários locais.
+ *   - Regras de negócio reutilizáveis:
+ *       * Situação operacional de equipamentos (RN-08).
+ *       * Identificação de manutenções atrasadas (RN-09).
+ *       * Identificação de garantias próximas do vencimento em 30 dias (RN-10).
  *
  * Carregado APÓS dados.js (que cria o objeto TechTrack)
  * e ANTES de armazenamento.js.
@@ -123,6 +126,75 @@ TechTrack.formatarDataHora = function (timestampIso) {
     return dia + "/" + mes + "/" + ano + " " + horas + ":" + minutos;
 };
 
+/**
+ * Verifica se um texto representa uma data real de calendário no formato "YYYY-MM-DD".
+ *
+ * @param {string} valor - Texto da data a validar.
+ * @returns {boolean} true se a data for válida.
+ */
+TechTrack.dataIsoValida = function (valor) {
+    if (!valor || typeof valor !== "string") {
+        return false;
+    }
+
+    var texto = valor.trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(texto)) {
+        return false;
+    }
+
+    var partes = texto.split("-");
+    var ano = parseInt(partes[0], 10);
+    var mes = parseInt(partes[1], 10);
+    var dia = parseInt(partes[2], 10);
+
+    var data = new Date(Date.UTC(ano, mes - 1, dia));
+    return (
+        data.getUTCFullYear() === ano &&
+        data.getUTCMonth() === mes - 1 &&
+        data.getUTCDate() === dia
+    );
+};
+
+/**
+ * Retorna a data local atual (ou de um objeto Date informado) no formato "YYYY-MM-DD".
+ *
+ * Evita deslocamentos de fuso horário que ocorrem ao usar toISOString() ou
+ * new Date("YYYY-MM-DD") para comparações de datas civis.
+ *
+ * @param {Date} [dataReferencia] - Data opcional (padrão: data/hora atual do navegador).
+ * @returns {string} Data local no formato "YYYY-MM-DD".
+ */
+TechTrack.obterDataAtualIsoLocal = function (dataReferencia) {
+    var base = (dataReferencia instanceof Date && !isNaN(dataReferencia.getTime()))
+        ? dataReferencia
+        : new Date();
+    var ano = base.getFullYear();
+    var mes = String(base.getMonth() + 1).padStart(2, "0");
+    var dia = String(base.getDate()).padStart(2, "0");
+    return ano + "-" + mes + "-" + dia;
+};
+
+/**
+ * Soma uma quantidade de dias a uma data "YYYY-MM-DD" usando aritmética de calendário local.
+ *
+ * @param {string} dataIso - Data inicial válida no formato "YYYY-MM-DD".
+ * @param {number} dias - Número de dias a somar (pode ser positivo ou negativo).
+ * @returns {string|null} Nova data em "YYYY-MM-DD" ou null se a entrada for inválida.
+ */
+TechTrack.somarDiasDataIsoLocal = function (dataIso, dias) {
+    if (!TechTrack.dataIsoValida(dataIso)) {
+        return null;
+    }
+
+    var partes = dataIso.trim().split("-");
+    var ano = parseInt(partes[0], 10);
+    var mes = parseInt(partes[1], 10);
+    var dia = parseInt(partes[2], 10);
+
+    var resultado = new Date(ano, mes - 1, dia + dias);
+    return TechTrack.obterDataAtualIsoLocal(resultado);
+};
+
 // ─────────────────────────────────────────────
 // Regras de negócio reutilizáveis
 // ─────────────────────────────────────────────
@@ -171,4 +243,72 @@ TechTrack.calcularSituacaoOperacional = function (equipamento, manutencoes) {
     }
 
     return "operacional";
+};
+
+/**
+ * Verifica se uma manutenção está atrasada conforme a RN-09:
+ *   - estado deve ser "aberta" ou "em_andamento";
+ *   - prazo deve estar preenchido e ser uma data "YYYY-MM-DD" válida;
+ *   - prazo deve ser estritamente anterior à data local atual.
+ *
+ * Manutenções concluídas, canceladas, sem prazo ou com prazo igual à data atual
+ * nunca são consideradas atrasadas.
+ *
+ * @param {object} manutencao - Objeto manutenção.
+ * @param {string} [dataAtualIso] - Data de referência opcional ("YYYY-MM-DD").
+ * @returns {boolean} true se a manutenção estiver atrasada.
+ */
+TechTrack.manutencaoEstaAtrasada = function (manutencao, dataAtualIso) {
+    if (!manutencao || !manutencao.prazo) {
+        return false;
+    }
+
+    if (manutencao.estado !== "aberta" && manutencao.estado !== "em_andamento") {
+        return false;
+    }
+
+    var prazoTexto = String(manutencao.prazo).trim();
+    if (!TechTrack.dataIsoValida(prazoTexto)) {
+        return false;
+    }
+
+    var referencia = (dataAtualIso && TechTrack.dataIsoValida(dataAtualIso))
+        ? dataAtualIso.trim()
+        : TechTrack.obterDataAtualIsoLocal();
+
+    return prazoTexto < referencia;
+};
+
+/**
+ * Verifica se a garantia de um equipamento vence nos próximos 30 dias (RN-10).
+ *
+ * Intervalo inclusivo: hoje <= dataGarantia <= hoje + 30 dias.
+ *   - Garantias já vencidas (dataGarantia < hoje) retornam false.
+ *   - Garantias além de 30 dias retornam false.
+ *   - Equipamentos sem dataGarantia ou com data inválida retornam false.
+ *
+ * @param {object} equipamento - Objeto equipamento com campo opcional dataGarantia.
+ * @param {string} [dataAtualIso] - Data de referência opcional ("YYYY-MM-DD").
+ * @returns {boolean} true se a garantia estiver dentro do intervalo de 30 dias.
+ */
+TechTrack.garantiaProximaDoVencimento = function (equipamento, dataAtualIso) {
+    if (!equipamento || !equipamento.dataGarantia) {
+        return false;
+    }
+
+    var garantiaTexto = String(equipamento.dataGarantia).trim();
+    if (!TechTrack.dataIsoValida(garantiaTexto)) {
+        return false;
+    }
+
+    var hojeIso = (dataAtualIso && TechTrack.dataIsoValida(dataAtualIso))
+        ? dataAtualIso.trim()
+        : TechTrack.obterDataAtualIsoLocal();
+    var limiteIso = TechTrack.somarDiasDataIsoLocal(hojeIso, 30);
+
+    if (!limiteIso) {
+        return false;
+    }
+
+    return garantiaTexto >= hojeIso && garantiaTexto <= limiteIso;
 };

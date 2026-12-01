@@ -118,81 +118,19 @@ function inicializarPaginaManutencoes() {
 }
 
 // ─────────────────────────────────────────────
-// Identificação de atrasos (RN-09) e utilitários
+// Utilitários do módulo
+// (TechTrack.manutencaoEstaAtrasada e TechTrack.dataIsoValida estão em funcoes.js)
 // ─────────────────────────────────────────────
 
 /**
- * Retorna a data atual no horário local do navegador no formato "YYYY-MM-DD".
- * Evita deslocamentos de fuso horário ao comparar com datas de prazo.
- *
- * @returns {string} Data local no formato "YYYY-MM-DD".
- */
-function obterDataAtualIsoLocal() {
-    var hoje = new Date();
-    var ano = hoje.getFullYear();
-    var mes = String(hoje.getMonth() + 1).padStart(2, "0");
-    var dia = String(hoje.getDate()).padStart(2, "0");
-    return ano + "-" + mes + "-" + dia;
-}
-
-/**
- * Verifica se uma manutenção está atrasada conforme a RN-09:
- *   - estado deve ser "aberta" ou "em_andamento";
- *   - prazo deve estar preenchido;
- *   - prazo ("YYYY-MM-DD") deve ser estritamente anterior à data local atual.
- *
- * Manutenções concluídas, canceladas, sem prazo ou com prazo igual à data atual
- * nunca são consideradas atrasadas.
- *
- * @param {object} manutencao - Objeto manutenção.
- * @param {string} [dataAtualIso] - Data de referência opcional ("YYYY-MM-DD").
- * @returns {boolean} true se a manutenção estiver atrasada.
- */
-TechTrack.manutencaoEstaAtrasada = function (manutencao, dataAtualIso) {
-    if (!manutencao || !manutencao.prazo) {
-        return false;
-    }
-
-    if (ESTADOS_ATIVOS_MANUTENCAO.indexOf(manutencao.estado) === -1) {
-        return false;
-    }
-
-    var prazoTexto = String(manutencao.prazo).trim();
-    if (!dataIsoManutencaoValida(prazoTexto)) {
-        return false;
-    }
-
-    var referencia = dataAtualIso || obterDataAtualIsoLocal();
-    return prazoTexto < referencia;
-};
-
-/**
  * Verifica se um texto representa uma data real de calendário no formato "YYYY-MM-DD".
+ * Reutiliza TechTrack.dataIsoValida() definida em funcoes.js.
  *
  * @param {string} valor - Texto da data.
  * @returns {boolean} true se a data for válida.
  */
 function dataIsoManutencaoValida(valor) {
-    if (!valor || typeof valor !== "string") {
-        return false;
-    }
-
-    var texto = valor.trim();
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(texto)) {
-        return false;
-    }
-
-    var partes = texto.split("-");
-    var ano = parseInt(partes[0], 10);
-    var mes = parseInt(partes[1], 10);
-    var dia = parseInt(partes[2], 10);
-
-    var data = new Date(Date.UTC(ano, mes - 1, dia));
-    return (
-        data.getUTCFullYear() === ano &&
-        data.getUTCMonth() === mes - 1 &&
-        data.getUTCDate() === dia
-    );
+    return TechTrack.dataIsoValida(valor);
 }
 
 /**
