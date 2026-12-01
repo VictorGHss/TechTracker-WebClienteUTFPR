@@ -67,10 +67,19 @@
 
     <main id="conteudo-principal">
 
+      <!-- Mensagem de feedback para erros de leitura -->
+      <p
+        id="feedback-detalhe-equipamento"
+        class="mensagem-feedback"
+        role="status"
+        aria-live="polite"
+        hidden
+      ></p>
+
       <!-- Mensagem de estado inicial — exibida quando nenhum equipamento está selecionado -->
       <section id="msg-selecionar-equipamento" aria-labelledby="titulo-selecionar">
         <h3 id="titulo-selecionar" class="sr-only">Instruções</h3>
-        <p class="estado-vazio">
+        <p class="estado-vazio" id="texto-estado-detalhe">
           Nenhum equipamento selecionado.
           <a href="equipamentos.html">Acesse a listagem</a> e clique em um equipamento para ver seus detalhes.
         </p>
@@ -164,7 +173,7 @@
             Nenhum evento registrado para este equipamento.
           </p>
 
-          <ul class="lista-eventos" id="lista-historico-equip" aria-live="polite">
+          <ul class="lista-eventos" id="lista-historico-equip" aria-live="polite" hidden>
             <!-- Eventos inseridos pelo JavaScript -->
           </ul>
         </section>
@@ -182,6 +191,6 @@
   <script src="js/dados.js" defer></script>
   <script src="js/funcoes.js" defer></script>
   <script src="js/armazenamento.js" defer></script>
-  <!-- equipamentos.js será adicionado na Etapa 04 -->
+  <script src="js/equipamentos.js" defer></script>
 </body>
 </html>

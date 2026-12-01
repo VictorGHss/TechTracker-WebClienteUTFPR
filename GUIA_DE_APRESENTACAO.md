@@ -1171,9 +1171,254 @@ for (var j = 0; j < dados.dados.manutencoes.length; j++) {
 | Arrays e objetos (aula 7) | Estrutura dos locais e técnicos; `push`, `filter` para adicionar e remover |
 | JSON e localStorage (aulas 9.1 e 9.2) | `carregarDados()` e `salvarDados()` em cada operação |
 
-### 6.5 Equipamentos
+### 6.5 Equipamentos ✅ Etapa 05
 
-*A ser preenchido na etapa 05 — CRUD de equipamentos.*
+A Etapa 05 implementa o módulo central do TechTrack: o cadastro, edição, consulta detalhada, pesquisa, filtros e histórico automático de equipamentos. O arquivo `js/equipamentos.js` controla tanto a listagem (`equipamentos.html`) quanto a tela de detalhes (`equipamento.html`), detectando na inicialização quais elementos existem na página aberta.
+
+---
+
+#### Como funcionam o formulário e as validações (RN-01, RN-02 e RN-03)
+
+Em `equipamentos.html`, o formulário embutido (`#form-equipamento`) usa `novalidate` para que o JavaScript controle todas as validações e exiba mensagens inline abaixo de cada campo.
+
+Para garantir unicidade de patrimônio (**RN-01**) e número de série (**RN-02**) sem diferenciar maiúsculas de minúsculas nem espaços nas pontas, usamos uma função de normalização apenas na hora de comparar — mantendo o texto original digitado no cadastro:
+
+```javascript
+function normalizarParaComparacao(texto) {
+    return String(texto || "").trim().toLowerCase();
+}
+```
+
+Na função `validarDadosEquipamento()`, durante uma edição (`idExistente`), o próprio registro é ignorado para não gerar falso conflito consigo mesmo:
+
+```javascript
+var patrimonioNormalizado = normalizarParaComparacao(campos.patrimonio);
+for (var i = 0; i < equipamentos.length; i++) {
+    var item = equipamentos[i];
+    if (item.id === idExistente) {
+        continue;
+    }
+    if (normalizarParaComparacao(item.patrimonio) === patrimonioNormalizado) {
+        erros.push({
+            idCampo: "equipamento-patrimonio",
+            idErro: "equipamento-patrimonio-erro",
+            mensagem: "Já existe um equipamento cadastrado com este patrimônio."
+        });
+        break;
+    }
+}
+```
+
+Já para o número de série (opcional), o campo vazio não gera duplicidade — a verificação só executa quando `campos.numeroSerie !== ""`.
+
+---
+
+#### Como o `<select>` de locais é preenchido dinamicamente (RN-03)
+
+Todo equipamento precisa apontar para um local existente (`localId`), cadastrado na Etapa 04. Em vez de deixar opções fixas no HTML, o JavaScript lê `dados.dados.locais` e cria cada `<option>` dinamicamente com `document.createElement` e `textContent`:
+
+```javascript
+function preencherSelectComLocais(select, locais, textoOpcaoVazia, valorSelecionado) {
+    while (select.firstChild) {
+        select.removeChild(select.firstChild);
+    }
+
+    var opcaoVazia = document.createElement("option");
+    opcaoVazia.value = "";
+    opcaoVazia.textContent = textoOpcaoVazia;
+    select.appendChild(opcaoVazia);
+
+    var valorAindaExiste = false;
+    for (var i = 0; i < locais.length; i++) {
+        var local = locais[i];
+        var opcao = document.createElement("option");
+        opcao.value = local.id;
+        opcao.textContent = local.nome;
+        select.appendChild(opcao);
+
+        if (local.id === valorSelecionado) {
+            valorAindaExiste = true;
+        }
+    }
+
+    select.value = valorAindaExiste ? valorSelecionado : "";
+}
+```
+
+Quando ainda não há locais cadastrados, a página exibe o aviso `#aviso-sem-locais` com link direto para `cadastros.html` e impede o salvamento sem um `localId` válido.
+
+---
+
+#### Relacionamento por `localId`, exclusão física e descarte (RN-07)
+
+O equipamento guarda apenas o `localId` (por exemplo, `"loc-1"`), e não o nome duplicado do local. Para mostrar o nome na tabela ou na página de detalhes, `obterNomeLocal()` procura o local correspondente no array `dados.dados.locais`. Assim, se o nome da sala for corrigido em Cadastros, todos os equipamentos já exibem o nome atualizado.
+
+Na exclusão (**RN-07**), o sistema verifica se o equipamento possui manutenções (`manutencoes.equipamentoId`) **ou** eventos históricos (`eventos.equipamentoId`):
+
+```javascript
+if (qtdManutencoes > 0 || qtdEventos > 0) {
+    exibirFeedbackEquipamento(
+        "feedback-equipamentos",
+        "Não é possível excluir fisicamente o equipamento \"" + equipamento.patrimonio + "\": " +
+        "ele possui " + motivos.join(" e ") + ". " +
+        "Para retirá-lo de operação mantendo o histórico, clique em Editar e altere a situação administrativa para \"Descartado\".",
+        "aviso"
+    );
+    return;
+}
+```
+
+**Ponto importante para a apresentação:** como o cadastro registra automaticamente o evento `equipamento_cadastrado`, um equipamento criado normalmente já tem histórico vinculado e **não é excluído fisicamente**. Para tirá-lo de operação preservando a rastreabilidade, altera-se a situação administrativa para **Descartado**. A exclusão física (com `window.confirm`) só é liberada quando não existem manutenções nem eventos ligados ao equipamento.
+
+---
+
+#### Cálculo da situação operacional em tempo de execução (RN-08)
+
+A situação operacional **não é armazenada** no objeto do equipamento. Ela é calculada dinamicamente pela função reutilizável `TechTrack.calcularSituacaoOperacional()` em `js/funcoes.js`:
+
+```javascript
+TechTrack.calcularSituacaoOperacional = function (equipamento, manutencoes) {
+    if (!equipamento) {
+        return "inativo";
+    }
+    if (equipamento.situacaoAdministrativa === "inativo") {
+        return "inativo";
+    }
+    if (equipamento.situacaoAdministrativa === "descartado") {
+        return "descartado";
+    }
+
+    var listaManutencoes = Array.isArray(manutencoes) ? manutencoes : [];
+    var estadosAtivos = ["aberta", "em_andamento"];
+
+    for (var i = 0; i < listaManutencoes.length; i++) {
+        var manutencao = listaManutencoes[i];
+        if (
+            manutencao &&
+            manutencao.equipamentoId === equipamento.id &&
+            estadosAtivos.indexOf(manutencao.estado) !== -1
+        ) {
+            return "em_manutencao";
+        }
+    }
+
+    return "operacional";
+};
+```
+
+Essa mesma função será reaproveitada no CRUD de manutenções (Etapa 06), no Dashboard (Etapa 07) e nos Relatórios (Etapa 08), evitando duplicação de lógica.
+
+---
+
+#### Pesquisa em tempo real e filtros combinados
+
+O campo de busca escuta o evento `input` (reagindo a cada letra digitada) e os três selects de filtro escutam `change`. Todos os critérios são aplicados simultaneamente em `filtrarEquipamentos()`:
+
+```javascript
+if (termo !== "") {
+    var bateTexto = (
+        normalizarParaComparacao(equip.patrimonio).indexOf(termo) !== -1 ||
+        normalizarParaComparacao(equip.fabricante).indexOf(termo) !== -1 ||
+        normalizarParaComparacao(equip.modelo).indexOf(termo) !== -1 ||
+        normalizarParaComparacao(equip.numeroSerie).indexOf(termo) !== -1
+    );
+    if (!bateTexto) {
+        continue;
+    }
+}
+```
+
+A função `renderizarEquipamentos()` diferencia dois estados distintos:
+- **Nenhum equipamento cadastrado:** exibe `#msg-sem-equipamentos`.
+- **Há equipamentos, mas nenhum atende aos filtros:** exibe `#msg-sem-resultados`.
+
+---
+
+#### CRUD com arrays, registro automático de histórico e gravação única no `localStorage`
+
+No cadastro, o novo objeto equipamento é inserido em `dados.dados.equipamentos` com `push()` e, no mesmo fluxo, o evento `equipamento_cadastrado` é inserido em `dados.dados.eventos`. Tudo é persistido em uma **única chamada** a `TechTrack.salvarDados(dados)` — garantindo que, se a gravação falhar (por exemplo, `localStorage` cheio), nenhuma mensagem de sucesso seja exibida.
+
+Na edição, o sistema preserva `id` e `criadoEm`, atualiza `atualizadoEm` e compara os valores anteriores com os novos em `montarEventosEdicao()` para gerar somente os eventos que realmente aconteceram:
+
+- `equipamento_editado` — quando mudam dados cadastrais gerais (salva `antes` e `depois`).
+- `equipamento_transferido` — quando muda o `localId`.
+- `equipamento_situacao_alterada` — quando muda `situacaoAdministrativa`.
+
+Se o usuário clicar em **Atualizar** sem alterar nenhum campo, nenhum evento desnecessário é gravado.
+
+---
+
+#### Navegação para detalhes (`equipamento.html`) e proteção contra XSS
+
+Na tabela, o botão **Detalhes** é um link construído com `encodeURIComponent()` para evitar caracteres quebrados na URL:
+
+```javascript
+var linkDetalhes = document.createElement("a");
+linkDetalhes.href = "equipamento.html?id=" + encodeURIComponent(equipamento.id);
+linkDetalhes.className = "btn btn-secundario";
+linkDetalhes.textContent = "Detalhes";
+```
+
+Ao abrir `equipamento.html`, `inicializarPaginaDetalhes()` lê o identificador com `URLSearchParams`:
+
+```javascript
+var parametros = new URLSearchParams(window.location.search || "");
+var id = parametros.get("id");
+```
+
+Se o `id` não for informado ou não existir, a página mantém a seção de estado inicial com link de retorno para `equipamentos.html`, sem erros no console. Quando o equipamento existe, todas as seções (Identificação, Localização, Situação, Manutenções em modo consulta e Histórico ordenado do mais recente ao mais antigo) são preenchidas usando apenas `textContent` e `createElement`, nunca `innerHTML` — impedindo ataques de *Cross-Site Scripting* (XSS).
+
+---
+
+#### Conceitos das aulas aplicados na Etapa 05
+
+| Conceito da aula | Onde aparece na Etapa 05 |
+|---|---|
+| Formulários HTML (aula 3) | `<form>`, `<input type="text|date|hidden">`, `<select>`, `<label>` em `equipamentos.html` |
+| Grid e responsividade (aulas 5 e 6) | `.form-grade` em 2 colunas no desktop e 1 coluna em telas até 767px |
+| Arrays, objetos e funções (aula 7) | CRUD em `dados.dados.equipamentos`, filtros, `calcularSituacaoOperacional()` |
+| BOM e URLs (aula 7) | `window.location.search`, `URLSearchParams` e `encodeURIComponent` |
+| Eventos do DOM (aula 8.1) | `DOMContentLoaded`, `submit`, `click`, `input` (busca ao digitar) e `change` (filtros) |
+| Manipulação do DOM (aula 8.2) | `createElement`, `appendChild`, `removeChild` e `textContent` (segurança contra XSS) |
+| JSON e Web Storage (aulas 9.1 e 9.2) | Leitura e gravação atômica via `TechTrack.carregarDados()` e `TechTrack.salvarDados()` |
+
+---
+
+#### Roteiro de demonstração — Equipamentos
+
+**Preparação:** abrir o sistema via Live Server e garantir que existam pelo menos dois locais cadastrados em `cadastros.html` (ex.: "Laboratório de Informática" e "Sala de Servidores").
+
+1. Abrir `equipamentos.html` — mostrar o estado vazio inicial e o filtro de localização já populado com os locais criados na Etapa 04.
+2. Clicar em **Novo equipamento** e tentar salvar em branco — mostrar as mensagens de erro inline por campo.
+3. Cadastrar um notebook (ex.: patrimônio `TT-0001`, Dell Latitude 5420, série `SN-100`, local "Laboratório de Informática") — mostrar a linha na tabela com badge verde **Operacional**.
+4. Tentar cadastrar outro equipamento com patrimônio `tt-0001` (minúsculas) — demonstrar a **RN-01** bloqueando duplicidade.
+5. Cadastrar um segundo equipamento (ex.: servidor `TT-0002`, sem número de série, em "Sala de Servidores").
+6. Testar a pesquisa digitando `dell` e combinar filtros (categoria + situação + localização); testar uma busca inexistente para mostrar a mensagem "Nenhum equipamento encontrado".
+7. Clicar em **Editar** no `TT-0001`, transferir para "Sala de Servidores" e salvar.
+8. Clicar em **Detalhes** no `TT-0001` — mostrar `equipamento.html?id=...` com os dados completos e o histórico exibindo o evento de transferência acima do evento de cadastro (mais recente primeiro).
+9. Voltar para `equipamentos.html` e clicar em **Excluir** no `TT-0001` — mostrar a **RN-07** bloqueando a exclusão física por existir histórico e orientando o descarte.
+10. Editar o `TT-0001` e alterar a situação administrativa para **Descartado** — mostrar o badge **Descartado** na tabela e o novo evento `equipamento_situacao_alterada` nos detalhes.
+
+---
+
+#### Possíveis perguntas do professor e respostas
+
+- **Por que a situação operacional não é salva no `localStorage`?**
+  Porque ela depende de duas informações: a situação administrativa do equipamento e se há manutenção aberta/em andamento. Se fosse salva separadamente, poderia ficar desatualizada. Calculá-la em tempo de execução (`calcularSituacaoOperacional`) garante consistência sempre.
+- **Por que não é possível excluir um equipamento recém-cadastrado?**
+  Pela regra de negócio **RN-07**: todo cadastro gera automaticamente um evento `equipamento_cadastrado` no histórico. Como há histórico vinculado, o sistema impede a exclusão física para não quebrar a auditoria; o caminho correto é marcar o equipamento como **Descartado**.
+- **Como a página `equipamento.html` sabe qual equipamento exibir sem backend?**
+  O link da listagem passa o ID pela *query string* (`equipamento.html?id=...`). Na página de detalhes, o JavaScript lê esse parâmetro com `URLSearchParams(window.location.search)` e busca o registro correspondente no `localStorage`.
+- **Por que usar `textContent` em vez de `innerHTML`?**
+  Porque `innerHTML` interpreta tags HTML digitadas pelo usuário como código executável (vulnerabilidade XSS). `textContent` exibe tudo literalmente como texto seguro.
+
+---
+
+#### Limitações atuais (previstas para as próximas etapas)
+
+- O cadastro e acompanhamento de **manutenções** ainda será implementado na **Etapa 06** (na página de detalhes, a tabela de manutenções já funciona em modo somente leitura).
+- Os indicadores do **Dashboard** e a visão do **histórico global** serão implementados na **Etapa 07**.
+- **Relatórios e backup JSON** ficam na **Etapa 08**, e a geração de **QR Code** na **Etapa 09**.
 
 ### 6.6 Manutenções
 
@@ -1435,7 +1680,7 @@ Usar Bootstrap ou Tailwind geraria o estilo automaticamente, mas o código CSS r
 | 03.1  | Refinamento do armazenamento local               | ✅ Concluída   |
 | 03.2  | Preservação de conteúdo inválido                 | ✅ Concluída   |
 | 04    | CRUD de locais e técnicos                        | ✅ Concluída    |
-| 05    | CRUD de equipamentos                             | 🔧 Pendente    |
+| 05    | CRUD de equipamentos                             | ✅ Concluída    |
 | 06    | CRUD de manutenções                              | 🔧 Pendente    |
 | 07    | Dashboard e histórico                            | 🔧 Pendente    |
 | 08    | Relatórios e backup                              | 🔧 Pendente    |
@@ -1444,5 +1689,5 @@ Usar Bootstrap ou Tailwind geraria o estilo automaticamente, mas o código CSS r
 
 ---
 
-*Última atualização: Etapa 04 — CRUD de locais e técnicos.*
+*Última atualização: Etapa 05 — CRUD de equipamentos.*
 *Este documento será expandido a cada etapa de implementação.*

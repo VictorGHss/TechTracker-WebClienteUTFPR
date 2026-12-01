@@ -537,7 +537,7 @@ techtrack:data:v1
 | 03.1  | Refinamento do armazenamento local               | ✅ Concluída   |
 | 03.2  | Preservação de conteúdo inválido                 | ✅ Concluída   |
 | 04    | CRUD de locais e técnicos                        | ✅ Concluída   |
-| 05    | CRUD de equipamentos                             | 🔧 Pendente    |
+| 05    | CRUD de equipamentos                             | ✅ Concluída   |
 | 06    | CRUD de manutenções                              | 🔧 Pendente    |
 | 07    | Dashboard e histórico                            | 🔧 Pendente    |
 | 08    | Relatórios e backup                              | 🔧 Pendente    |
@@ -854,4 +854,71 @@ Duas novas seções foram adicionadas ao `css/style.css`:
 - **Testes 8–16 (técnicos):** cadastro com `ativo = true`, rejeição de nome vazio, edição preservando situação, inativação com manutenção concluída (permitida), bloqueio com manutenção aberta, bloqueio com em_andamento, reativação, bloqueio de exclusão com vínculo, exclusão sem vínculo.
 - **Testes 17–20 (integração):** outras coleções intactas, persistência após reler, falha de salvamento não exibe sucesso, texto especial armazenado como string simples.
 
-*Última atualização: Etapa 04 — CRUD de locais e técnicos.*
+---
+
+## 23. Notas técnicas da Etapa 05
+
+### Arquivos criados e atualizados
+
+- **`js/equipamentos.js`** (criado) — CRUD completo de equipamentos, pesquisa, filtros, registro de eventos históricos e renderização da página de detalhes.
+- **`js/funcoes.js`** (atualizado) — adicionadas `TechTrack.calcularSituacaoOperacional(equipamento, manutencoes)`, `TechTrack.formatarData(dataIso)` e `TechTrack.formatarDataHora(timestampIso)`.
+- **`equipamentos.html`** (atualizado) — controles de busca/filtros e botão "Novo equipamento" habilitados, feedback e aviso de ausência de locais (RN-03), estado sem resultados separado do estado sem cadastros, formulário embutido completo e inclusão de `js/equipamentos.js`.
+- **`equipamento.html`** (atualizado) — feedback de erro, ID dedicado para mensagem de equipamento não encontrado e inclusão de `js/equipamentos.js`.
+- **`css/style.css`** (atualizado) — adicionadas classes `.form-grade`, `.campo-ajuda`, `.mensagem-feedback a`, `.acoes-linha .btn` e `.evento-item` / `.evento-data`, com colapso de `.form-grade` para coluna única em `@media (max-width: 767px)`.
+
+### Responsabilidades e funções de `js/equipamentos.js`
+
+O arquivo detecta automaticamente os elementos presentes no DOM em `DOMContentLoaded`, operando tanto em `equipamentos.html` quanto em `equipamento.html` sem gerar erros por elementos ausentes. Utiliza exclusivamente `TechTrack.carregarDados()` e `TechTrack.salvarDados()`, sem acesso direto ao `localStorage`.
+
+| Função | Descrição |
+|---|---|
+| `inicializarPaginaEquipamentos()` | Registra eventos de formulário, busca em tempo real (`input`) e filtros (`change`) |
+| `atualizarLocaisNaInterface(valor)` | Popula `#filtro-local` e `#equipamento-local` dinamicamente e controla `#aviso-sem-locais` |
+| `filtrarEquipamentos(equipamentos, manutencoes, criterios)` | Aplica busca textual e filtros combinados (categoria, situação operacional e local) |
+| `renderizarEquipamentos()` | Renderiza a tabela e diferencia "sem cadastros" de "sem resultados para filtros" |
+| `criarLinhaEquipamento(equip, nomeLocal, situacaoOp)` | Constrói `<tr>` com `textContent`, badge operacional e link `equipamento.html?id=` com `encodeURIComponent` |
+| `abrirFormularioNovoEquipamento()` / `fecharFormularioEquipamento()` | Abre o formulário limpo (`situacaoAdministrativa = "ativo"`) ou fecha sem salvar |
+| `validarDadosEquipamento(campos, dados, idExistente)` | Valida obrigatoriedade, datas, RN-01, RN-02 e RN-03 |
+| `salvarEquipamento(evento)` | Cadastra ou edita o equipamento, gera eventos históricos e grava em chamada única |
+| `montarEventosEdicao(anterior, novo, locais, agora)` | Compara antes/depois e monta apenas os eventos das alterações reais |
+| `editarEquipamento(id)` | Carrega o equipamento no formulário preservando `id` e `criadoEm` |
+| `excluirEquipamento(id)` | Aplica a RN-07 (bloqueia com vínculo; confirma e exclui quando livre) |
+| `inicializarPaginaDetalhes()` | Lê `?id=...` com `URLSearchParams` e exibe detalhes ou estado apropriado |
+| `renderizarDetalhesEquipamento(equip, dados)` | Preenche identificação, localização, situação, manutenções (consulta) e histórico |
+| `renderizarHistoricoDoEquipamento(id, eventos)` | Lista eventos do equipamento do mais recente para o mais antigo usando `textContent` |
+
+### Regras de validação e negócio aplicadas
+
+- **Campos obrigatórios:** `patrimonio`, `categoria` (`desktop`, `notebook`, `impressora`, `servidor`, `outro`), `fabricante`, `modelo`, `dataAquisicao` (data ISO válida), `localId` e `situacaoAdministrativa` (`ativo`, `inativo`, `descartado`). `numeroSerie` e `dataGarantia` são opcionais.
+- **RN-01 (Patrimônio único):** comparação via `normalizarParaComparacao()` (`trim().toLowerCase()`), preservando o texto digitado (com `trim`) no registro e ignorando o próprio `id` durante edição.
+- **RN-02 (Número de série único):** mesma normalização quando preenchido; valor vazio é permitido em múltiplos equipamentos; ignora o próprio `id` na edição.
+- **RN-03 (Local obrigatório e válido):** `<select>` preenchido com `dados.dados.locais`; rejeita `localId` inexistente; exibe aviso com link para `cadastros.html` quando não há locais cadastrados.
+- **RN-08 (Situação operacional calculada):** centralizada em `TechTrack.calcularSituacaoOperacional(equipamento, manutencoes)` em `js/funcoes.js`; nunca é salva no objeto do equipamento.
+
+### Eventos históricos registrados automaticamente
+
+- **`equipamento_cadastrado`:** gravado junto com o novo equipamento em uma única chamada a `TechTrack.salvarDados()`.
+- **`equipamento_editado`:** gerado quando há mudança em dados cadastrais gerais (`patrimonio`, `categoria`, `fabricante`, `modelo`, `numeroSerie`, `dataAquisicao`, `dataGarantia`), guardando `dados.antes` e `dados.depois`.
+- **`equipamento_transferido`:** gerado quando `localId` muda, registrando IDs e nomes do local anterior e do novo.
+- **`equipamento_situacao_alterada`:** gerado quando `situacaoAdministrativa` muda, registrando `situacaoAnterior` e `situacaoNova`.
+- Edições sem alteração real não geram eventos desnecessários. Múltiplas mudanças simultâneas geram todos os eventos específicos correspondentes na mesma gravação, preservando eventos anteriores.
+
+### Exclusão física versus descarte (RN-07)
+
+- `excluirEquipamento(id)` verifica vínculos em `dados.dados.manutencoes` (`equipamentoId`) e `dados.dados.eventos` (`equipamentoId`).
+- Como todo equipamento cadastrado pelo fluxo normal recebe o evento `equipamento_cadastrado`, ele possui vínculo histórico e tem a exclusão física bloqueada pela RN-07 — o evento não é apagado em cascata.
+- A interface orienta o usuário (no texto auxiliar do formulário e na mensagem de aviso) a editar o equipamento e alterar `situacaoAdministrativa` para `descartado`, preservando o registro e o histórico.
+- Equipamentos sem manutenções e sem eventos associados (ex.: registros importados/migrados sem histórico) podem ser excluídos fisicamente mediante `window.confirm()`.
+
+### Testes executados (Node.js) — Etapa 05
+
+32 blocos de testes automatizados (cobrindo os 46 cenários especificados) executados com Node.js e mocks isolados de DOM e `localStorage`, todos aprovados (`32 passaram, 0 falharam`):
+
+- **Cadastro (cenários 1–13):** cadastro válido, rejeição de campos obrigatórios/categoria inválida/local inexistente, aviso sem locais, unicidade de patrimônio e número de série (com normalização), série vazia permitida, geração de `equipamento_cadastrado` e preservação das demais coleções.
+- **Edição (cenários 14–23 + cancelamento):** preservação de `id` e `criadoEm`, atualização de `atualizadoEm`, ausência de falso conflito consigo mesmo, edição sem mudanças sem eventos extras, geração de `equipamento_transferido`, `equipamento_situacao_alterada` e `equipamento_editado`, preservação de eventos anteriores e cancelamento sem alteração.
+- **Situação operacional (cenários 24–29):** todas as combinações da tabela RN-08 (`operacional`, `em_manutencao` com `aberta` e `em_andamento`, retorno a `operacional` com `concluida`/`cancelada`, `inativo` e `descartado`).
+- **Relacionamentos (cenários 30–33):** bloqueio com manutenção, bloqueio com histórico, confirmação e exclusão quando sem vínculos, descarte preservando registro e histórico.
+- **Pesquisa, filtros e detalhes (cenários 34–43):** busca por patrimônio, fabricante/modelo e número de série, filtros isolados e combinados, diferenciação de estado vazio vs sem resultados, página de detalhes completa com histórico mais recente primeiro, estado para ID ausente/inexistente e proteção contra XSS com `textContent`.
+- **Persistência e erros (cenários 44–46):** permanência após recarregar `localStorage`, tratamento de falha de gravação (`QuotaExceededError`) sem falso sucesso e preservação de todas as coleções anteriores.
+
+*Última atualização: Etapa 05 — CRUD de equipamentos.*

@@ -67,14 +67,13 @@
             name="busca"
             placeholder="Patrimônio, modelo, fabricante ou número de série…"
             autocomplete="off"
-            disabled
           >
         </div>
 
         <div class="acoes-filtros">
           <div class="campo-filtro">
             <label for="filtro-categoria">Categoria</label>
-            <select id="filtro-categoria" name="filtro-categoria" disabled>
+            <select id="filtro-categoria" name="filtro-categoria">
               <option value="">Todas</option>
               <option value="desktop">Desktop</option>
               <option value="notebook">Notebook</option>
@@ -86,7 +85,7 @@
 
           <div class="campo-filtro">
             <label for="filtro-situacao">Situação</label>
-            <select id="filtro-situacao" name="filtro-situacao" disabled>
+            <select id="filtro-situacao" name="filtro-situacao">
               <option value="">Todas</option>
               <option value="operacional">Operacional</option>
               <option value="em_manutencao">Em manutenção</option>
@@ -97,19 +96,38 @@
 
           <div class="campo-filtro">
             <label for="filtro-local">Localização</label>
-            <select id="filtro-local" name="filtro-local" disabled>
+            <select id="filtro-local" name="filtro-local">
               <option value="">Todas</option>
             </select>
           </div>
         </div>
 
-        <!-- Botão sem comportamento nesta etapa — JavaScript será adicionado na Etapa 04 -->
         <div class="acoes-botoes">
-          <button type="button" id="btn-novo-equipamento" disabled>
+          <button type="button" id="btn-novo-equipamento">
             Novo equipamento
           </button>
         </div>
       </section>
+
+      <!-- Mensagem de feedback das operações de equipamentos -->
+      <p
+        id="feedback-equipamentos"
+        class="mensagem-feedback"
+        role="status"
+        aria-live="polite"
+        hidden
+      ></p>
+
+      <!-- Aviso exibido quando ainda não existem locais cadastrados (RN-03) -->
+      <p
+        id="aviso-sem-locais"
+        class="mensagem-feedback aviso"
+        role="status"
+        hidden
+      >
+        Nenhum local cadastrado. É necessário cadastrar pelo menos um local antes de cadastrar equipamentos.
+        <a href="cadastros.html">Ir para Cadastros</a>.
+      </p>
 
       <!-- Tabela de equipamentos -->
       <section id="secao-tabela-equipamentos" aria-labelledby="titulo-tabela-equip">
@@ -120,7 +138,12 @@
           Nenhum equipamento cadastrado. Os equipamentos aparecerão nesta tabela após o cadastro.
         </p>
 
-        <!-- Tabela — será preenchida e exibida pelo equipamentos.js -->
+        <!-- Estado sem resultados para os filtros atuais -->
+        <p class="estado-vazio" id="msg-sem-resultados" hidden>
+          Nenhum equipamento encontrado para a pesquisa ou filtros selecionados.
+        </p>
+
+        <!-- Tabela — preenchida e exibida pelo equipamentos.js -->
         <div class="tabela-wrapper" id="wrapper-tabela-equipamentos" hidden>
           <table id="tabela-equipamentos">
             <thead>
@@ -141,10 +164,159 @@
       </section>
 
       <!-- Painel de formulário — aparece ao criar ou editar um equipamento -->
-      <!-- Será controlado pelo equipamentos.js na Etapa 04 -->
       <section id="painel-formulario-equipamento" aria-labelledby="titulo-form-equip" hidden>
         <h3 id="titulo-form-equip">Cadastrar equipamento</h3>
-        <p>O formulário de cadastro e edição de equipamentos será implementado na Etapa 04.</p>
+
+        <form id="form-equipamento" novalidate>
+          <!-- Campo oculto para armazenar o ID durante edição -->
+          <input type="hidden" id="equipamento-id" value="">
+
+          <div class="form-grade">
+            <div class="grupo-campo">
+              <label for="equipamento-patrimonio">Patrimônio <span aria-hidden="true">*</span></label>
+              <input
+                type="text"
+                id="equipamento-patrimonio"
+                name="equipamento-patrimonio"
+                placeholder="Ex.: TT-0001"
+                autocomplete="off"
+                maxlength="50"
+                required
+                aria-required="true"
+                aria-describedby="equipamento-patrimonio-erro"
+              >
+              <span class="campo-erro" id="equipamento-patrimonio-erro" aria-live="polite"></span>
+            </div>
+
+            <div class="grupo-campo">
+              <label for="equipamento-categoria">Categoria <span aria-hidden="true">*</span></label>
+              <select
+                id="equipamento-categoria"
+                name="equipamento-categoria"
+                required
+                aria-required="true"
+                aria-describedby="equipamento-categoria-erro"
+              >
+                <option value="">Selecione uma categoria…</option>
+                <option value="desktop">Desktop</option>
+                <option value="notebook">Notebook</option>
+                <option value="impressora">Impressora</option>
+                <option value="servidor">Servidor</option>
+                <option value="outro">Outro</option>
+              </select>
+              <span class="campo-erro" id="equipamento-categoria-erro" aria-live="polite"></span>
+            </div>
+
+            <div class="grupo-campo">
+              <label for="equipamento-fabricante">Fabricante <span aria-hidden="true">*</span></label>
+              <input
+                type="text"
+                id="equipamento-fabricante"
+                name="equipamento-fabricante"
+                placeholder="Ex.: Dell"
+                autocomplete="off"
+                maxlength="80"
+                required
+                aria-required="true"
+                aria-describedby="equipamento-fabricante-erro"
+              >
+              <span class="campo-erro" id="equipamento-fabricante-erro" aria-live="polite"></span>
+            </div>
+
+            <div class="grupo-campo">
+              <label for="equipamento-modelo">Modelo <span aria-hidden="true">*</span></label>
+              <input
+                type="text"
+                id="equipamento-modelo"
+                name="equipamento-modelo"
+                placeholder="Ex.: Latitude 5420"
+                autocomplete="off"
+                maxlength="100"
+                required
+                aria-required="true"
+                aria-describedby="equipamento-modelo-erro"
+              >
+              <span class="campo-erro" id="equipamento-modelo-erro" aria-live="polite"></span>
+            </div>
+
+            <div class="grupo-campo">
+              <label for="equipamento-numero-serie">Número de série</label>
+              <input
+                type="text"
+                id="equipamento-numero-serie"
+                name="equipamento-numero-serie"
+                placeholder="Opcional — único quando informado"
+                autocomplete="off"
+                maxlength="80"
+                aria-describedby="equipamento-numero-serie-erro"
+              >
+              <span class="campo-erro" id="equipamento-numero-serie-erro" aria-live="polite"></span>
+            </div>
+
+            <div class="grupo-campo">
+              <label for="equipamento-local">Localização <span aria-hidden="true">*</span></label>
+              <select
+                id="equipamento-local"
+                name="equipamento-local"
+                required
+                aria-required="true"
+                aria-describedby="equipamento-local-erro"
+              >
+                <option value="">Selecione um local…</option>
+              </select>
+              <span class="campo-erro" id="equipamento-local-erro" aria-live="polite"></span>
+            </div>
+
+            <div class="grupo-campo">
+              <label for="equipamento-data-aquisicao">Data de aquisição <span aria-hidden="true">*</span></label>
+              <input
+                type="date"
+                id="equipamento-data-aquisicao"
+                name="equipamento-data-aquisicao"
+                required
+                aria-required="true"
+                aria-describedby="equipamento-data-aquisicao-erro"
+              >
+              <span class="campo-erro" id="equipamento-data-aquisicao-erro" aria-live="polite"></span>
+            </div>
+
+            <div class="grupo-campo">
+              <label for="equipamento-data-garantia">Data de garantia</label>
+              <input
+                type="date"
+                id="equipamento-data-garantia"
+                name="equipamento-data-garantia"
+                aria-describedby="equipamento-data-garantia-erro"
+              >
+              <span class="campo-erro" id="equipamento-data-garantia-erro" aria-live="polite"></span>
+            </div>
+
+            <div class="grupo-campo">
+              <label for="equipamento-situacao">Situação administrativa <span aria-hidden="true">*</span></label>
+              <select
+                id="equipamento-situacao"
+                name="equipamento-situacao"
+                required
+                aria-required="true"
+                aria-describedby="equipamento-situacao-erro equipamento-situacao-ajuda"
+              >
+                <option value="ativo">Ativo</option>
+                <option value="inativo">Inativo</option>
+                <option value="descartado">Descartado</option>
+              </select>
+              <p class="campo-ajuda" id="equipamento-situacao-ajuda">
+                Para retirar um equipamento de operação preservando o histórico, altere para
+                <strong>Descartado</strong>. A exclusão física só é permitida sem manutenções nem eventos vinculados.
+              </p>
+              <span class="campo-erro" id="equipamento-situacao-erro" aria-live="polite"></span>
+            </div>
+          </div>
+
+          <div class="form-acoes">
+            <button type="submit" id="btn-salvar-equipamento">Salvar</button>
+            <button type="button" id="btn-cancelar-equipamento" class="btn-secundario">Cancelar</button>
+          </div>
+        </form>
       </section>
 
     </main>
@@ -158,6 +330,6 @@
   <script src="js/dados.js" defer></script>
   <script src="js/funcoes.js" defer></script>
   <script src="js/armazenamento.js" defer></script>
-  <!-- equipamentos.js será adicionado na Etapa 04 -->
+  <script src="js/equipamentos.js" defer></script>
 </body>
 </html>

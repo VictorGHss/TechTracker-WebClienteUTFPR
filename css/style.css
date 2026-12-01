@@ -1040,6 +1040,29 @@ tbody tr:hover {
   min-height: 72px;
 }
 
+/* Grade de duas colunas para formulários com múltiplos campos (ex.: equipamentos) */
+.form-grade {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 var(--espaco-lg);
+}
+
+.form-grade .grupo-campo input[type="text"],
+.form-grade .grupo-campo input[type="email"],
+.form-grade .grupo-campo input[type="date"],
+.form-grade .grupo-campo input[type="number"],
+.form-grade .grupo-campo select,
+.form-grade .grupo-campo textarea {
+  max-width: 100%;
+}
+
+/* Texto auxiliar abaixo de campos de formulário */
+.campo-ajuda {
+  font-size: 0.8rem;
+  color: var(--cor-texto-sec);
+  line-height: 1.4;
+}
+
 /* Mensagem de erro inline por campo */
 .campo-erro {
   font-size: 0.8rem;
@@ -1062,6 +1085,11 @@ tbody tr:hover {
   font-size: 0.875rem;
   font-weight: bold;
   margin-bottom: var(--espaco-md);
+}
+
+.mensagem-feedback a {
+  color: inherit;
+  text-decoration: underline;
 }
 
 .mensagem-feedback.sucesso {
@@ -1089,9 +1117,22 @@ tbody tr:hover {
   gap: var(--espaco-xs);
 }
 
-.acoes-linha button {
+.acoes-linha button,
+.acoes-linha .btn {
   padding: var(--espaco-xs) var(--espaco-sm);
   font-size: 0.8rem;
+}
+
+/* Item do histórico de eventos (detalhes do equipamento) */
+.evento-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-xs);
+}
+
+.evento-data {
+  font-size: 0.78rem;
+  color: var(--cor-texto-sec);
 }
 
 
@@ -1100,6 +1141,10 @@ tbody tr:hover {
    ========================================================================== */
 
 @media (max-width: 767px) {
+  .form-grade {
+    grid-template-columns: 1fr;
+  }
+
   .grupo-campo input[type="text"],
   .grupo-campo input[type="email"],
   .grupo-campo input[type="date"],

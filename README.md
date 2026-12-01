@@ -42,10 +42,10 @@ TechTrack/
 │
 ├── js/
 │   ├── dados.js            # Estrutura global, constantes, estrutura inicial e validação ✅
-│   ├── funcoes.js          # gerarId() e obterDataHoraAtual() ✅
+│   ├── funcoes.js          # gerarId(), formatação de datas e calcularSituacaoOperacional() ✅
 │   ├── armazenamento.js    # carregarDados() e salvarDados() ✅
 │   ├── cadastros.js        # CRUD de locais e técnicos ✅
-│   ├── equipamentos.js     # Lógica de equipamentos (Etapa 05)
+│   ├── equipamentos.js     # CRUD de equipamentos, filtros, histórico e detalhes ✅
 │   ├── manutencoes.js      # Lógica de manutenções (Etapa 06)
 │   ├── dashboard.js        # Indicadores do painel (Etapa 07)
 │   └── relatorios.js       # Relatórios e backup (Etapa 08)
@@ -91,7 +91,7 @@ TechTrack/
 | 03.1  | Refinamento do armazenamento local               | ✅ Concluída   |
 | 03.2  | Preservação de conteúdo inválido                 | ✅ Concluída   |
 | 04    | CRUD de locais e técnicos                        | ✅ Concluída   |
-| 05    | CRUD de equipamentos                             | 🔧 Pendente    |
+| 05    | CRUD de equipamentos                             | ✅ Concluída   |
 | 06    | CRUD de manutenções                              | 🔧 Pendente    |
 | 07    | Dashboard e histórico                            | 🔧 Pendente    |
 | 08    | Relatórios e backup                              | 🔧 Pendente    |
@@ -115,7 +115,7 @@ A forma recomendada é usar um servidor estático local, como a extensão **Live
 
 A abertura direta via `file://` (clicando duas vezes no arquivo) pode funcionar na maioria dos navegadores, mas o comportamento do localStorage pode variar. Recomenda-se o servidor estático local para evitar inconsistências.
 
-> **Situação atual (Etapa 04 concluída):** a camada de dados está implementada e os cadastros auxiliares estão funcionando. `cadastros.js` oferece CRUD completo de locais e técnicos, com validações, regras de vínculo e persistência via localStorage. O CRUD de equipamentos será implementado na Etapa 05.
+> **Situação atual (Etapa 05 concluída):** a camada de dados, os cadastros auxiliares (`cadastros.js`) e o gerenciamento completo de equipamentos (`equipamentos.js`) estão funcionando, incluindo validações (RN-01, RN-02, RN-03, RN-07 e RN-08), pesquisa e filtros combinados, página de detalhes e registro automático de eventos históricos via `localStorage`. O CRUD de manutenções será implementado na Etapa 06.
 
 ---
 
