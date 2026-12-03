@@ -118,8 +118,10 @@ function renderizarLocais() {
     var wrapper = document.getElementById("wrapper-tabela-locais");
     var corpo = document.getElementById("corpo-tabela-locais");
 
-    // Limpar linhas anteriores
-    corpo.innerHTML = "";
+    // Limpar linhas anteriores sem usar innerHTML
+    while (corpo.firstChild) {
+        corpo.removeChild(corpo.firstChild);
+    }
 
     if (locais.length === 0) {
         msgVazia.hidden = false;
@@ -447,7 +449,9 @@ function renderizarTecnicos() {
     var wrapper = document.getElementById("wrapper-tabela-tecnicos");
     var corpo = document.getElementById("corpo-tabela-tecnicos");
 
-    corpo.innerHTML = "";
+    while (corpo.firstChild) {
+        corpo.removeChild(corpo.firstChild);
+    }
 
     if (tecnicos.length === 0) {
         msgVazia.hidden = false;

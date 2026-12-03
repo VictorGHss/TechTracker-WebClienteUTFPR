@@ -166,31 +166,13 @@ function normalizarParaComparacao(texto) {
 
 /**
  * Verifica se uma data no formato "YYYY-MM-DD" representa uma data real de calendário.
+ * Reutiliza TechTrack.dataIsoValida() centralizada em js/funcoes.js.
  *
  * @param {string} valor - Texto da data.
  * @returns {boolean} true se for uma data válida.
  */
 function dataIsoValida(valor) {
-    if (!valor || typeof valor !== "string") {
-        return false;
-    }
-
-    var texto = valor.trim();
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(texto)) {
-        return false;
-    }
-
-    var partes = texto.split("-");
-    var ano = parseInt(partes[0], 10);
-    var mes = parseInt(partes[1], 10);
-    var dia = parseInt(partes[2], 10);
-
-    var data = new Date(Date.UTC(ano, mes - 1, dia));
-    return (
-        data.getUTCFullYear() === ano &&
-        data.getUTCMonth() === mes - 1 &&
-        data.getUTCDate() === dia
-    );
+    return TechTrack.dataIsoValida(valor);
 }
 
 /**

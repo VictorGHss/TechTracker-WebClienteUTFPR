@@ -511,17 +511,17 @@ techtrack:data:v1
 
 ## 17. Critérios de Aceitação
 
-- [ ] Dashboard exibe todos os indicadores corretos baseados nos dados reais.
-- [ ] Não é possível cadastrar dois equipamentos com o mesmo patrimônio.
-- [ ] Não é possível abrir manutenção para equipamento inativo ou descartado.
-- [ ] Não é possível ter duas manutenções ativas para o mesmo equipamento.
-- [ ] A situação operacional do equipamento muda automaticamente com a manutenção.
-- [ ] O histórico registra automaticamente todos os eventos previstos.
+- [x] Dashboard exibe todos os indicadores corretos baseados nos dados reais.
+- [x] Não é possível cadastrar dois equipamentos com o mesmo patrimônio.
+- [x] Não é possível abrir manutenção para equipamento inativo ou descartado.
+- [x] Não é possível ter duas manutenções ativas para o mesmo equipamento.
+- [x] A situação operacional do equipamento muda automaticamente com a manutenção.
+- [x] O histórico registra automaticamente todos os eventos previstos.
 - [x] A exportação gera um arquivo JSON com todos os dados.
 - [x] A importação com arquivo inválido não altera os dados existentes.
 - [x] QR Code é gerado e pode ser baixado para qualquer equipamento. *(funcionalidade adicional)*
-- [ ] A aplicação funciona sem conexão com internet.
-- [ ] A aplicação é utilizável em celulares a partir de 360px de largura.
+- [x] A aplicação funciona sem conexão com internet.
+- [ ] A aplicação é utilizável em celulares a partir de 360px de largura. *(CSS responsivo implementado; aguarda conferência visual manual em navegador nos breakpoints 1440px, 768px, 400px e 360px)*
 
 ---
 
@@ -542,7 +542,7 @@ techtrack:data:v1
 | 07    | Dashboard e histórico                            | ✅ Concluída   |
 | 08    | Relatórios e backup                              | ✅ Concluída   |
 | 09    | QR Code e etiquetas                              | ✅ Concluída   |
-| 10    | Testes, refinamento e preparação da apresentação | 🔧 Pendente    |
+| 10    | Testes, refinamento e preparação da apresentação | ✅ Concluída   |
 
 ---
 
@@ -1117,4 +1117,35 @@ O QR Code codifica uma representação compacta em JSON (`JSON.stringify()`), **
 - **Regressão Etapas 08 e 08.1:** `25 passaram, 0 falharam`.
 - **Regressão Etapas 05, 06 e 07 + colisões globais:** `5 passaram, 0 falharam`.
 
-*Última atualização: Etapa 09 — QR Code e etiquetas.*
+---
+
+## 28. Notas técnicas da Etapa 10 (Fechamento e auditoria final)
+
+### Auditoria estrutural, de regras de negócio e segurança
+
+Foram auditadas integralmente todas as **6 páginas HTML** (`index.html`, `equipamentos.html`, `equipamento.html`, `manutencoes.html`, `cadastros.html`, `relatorios.html`), todos os **9 arquivos JavaScript autorais** (`js/dados.js`, `js/funcoes.js`, `js/armazenamento.js`, `js/cadastros.js`, `js/equipamentos.js`, `js/manutencoes.js`, `js/dashboard.js`, `js/relatorios.js`, `dev/seed-demonstracao.js`) e `css/style.css`:
+
+- Zero IDs HTML duplicados, zero `<label for>` órfãos, zero botões sem `type`, zero links ou recursos locais quebrados, zero CDNs ou URLs externas.
+- Ordem de carregamento dos scripts com `defer` validada em todas as páginas; `js/vendor/qrcode.min.js` carregado exclusivamente em `equipamento.html`; `dev/seed-demonstracao.js` não referenciado em nenhum HTML.
+- Nenhum acesso direto a `localStorage` fora de `js/armazenamento.js`.
+- Todas as 10 regras de negócio (RN-01 a RN-10) revisadas e preservadas.
+
+### Correções pontuais realizadas
+
+1. **`js/cadastros.js`:** substituídos os dois usos legados de `corpo.innerHTML = ""` (em `renderizarLocais()` e `renderizarTecnicos()`) por `while (corpo.firstChild) { corpo.removeChild(corpo.firstChild); }`, eliminando qualquer uso de `innerHTML` em todo o código autoral do projeto.
+2. **`js/equipamentos.js`:** removida a implementação duplicada de `dataIsoValida()`, delegando diretamente para `TechTrack.dataIsoValida()` centralizada em `js/funcoes.js`.
+
+### Testes automatizados executados (Node.js) vs. testes visuais manuais
+
+- **Sintaxe (`node --check`):** aprovada em todos os 9 arquivos JS autorais e em `js/vendor/qrcode.min.js`.
+- **Auditoria estrutural e de segurança:** `0` achados após as correções.
+- **Suítes automatizadas:**
+  - Etapa 09 (QR Code, download PNG, impressão e segurança): `9 passaram, 0 falharam`.
+  - Etapas 08.2 e 08.2.1 (seed de demonstração e leitura sem inicialização): `18 passaram, 0 falharam`.
+  - Etapas 08 e 08.1 (relatórios, backup JSON e mapas `Object.create(null)`): `25 passaram, 0 falharam`.
+  - Regressão Etapas 05, 06, 07, 10 e colisões globais: `6 passaram, 0 falharam`.
+- **Limitações declaradas:**
+  - O script original de 60 testes da Etapa 04 não está versionado no repositório e não pôde ser reexecutado diretamente.
+  - **Testes visuais em navegador gráfico não foram executados pelo agente.** A conferência visual manual pelo responsável (responsividade em `1440px`, `768px`, `400px` e `360px`, download PNG, pré-visualização de impressão da etiqueta e leitura externa do QR Code) permanece obrigatória antes da apresentação acadêmica (checklist documentada na seção `6.10` de `GUIA_DE_APRESENTACAO.md`).
+
+*Última atualização: Etapa 10 — Testes finais, refinamento e preparação da apresentação.*

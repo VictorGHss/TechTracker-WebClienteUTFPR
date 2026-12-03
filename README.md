@@ -99,7 +99,7 @@ TechTrack/
 | 07    | Dashboard e histórico                            | ✅ Concluída   |
 | 08    | Relatórios e backup                              | ✅ Concluída   |
 | 09    | QR Code e etiquetas                              | ✅ Concluída   |
-| 10    | Testes, refinamento e preparação da apresentação | 🔧 Pendente    |
+| 10    | Testes, refinamento e preparação da apresentação | ✅ Concluída   |
 
 ---
 
@@ -118,7 +118,14 @@ A forma recomendada é usar um servidor estático local, como a extensão **Live
 
 A abertura direta via `file://` (clicando duas vezes no arquivo) pode funcionar na maioria dos navegadores, mas o comportamento do localStorage pode variar. Recomenda-se o servidor estático local para evitar inconsistências.
 
-> **Situação atual (Etapa 09 concluída):** todas as funcionalidades essenciais, complementares e a adicional de **QR Code e etiquetas** estão implementadas 100% no frontend via `localStorage` — cadastros auxiliares (`cadastros.js`), equipamentos e detalhes com QR Code (`equipamentos.js` + `js/vendor/qrcode.min.js`, download PNG e impressão isolada em `equipamento.html`), manutenções (`manutencoes.js`), Dashboard com histórico global (`dashboard.js`) e Relatórios gerenciais com backup JSON (`relatorios.js`). A Etapa 10 (testes finais, refinamento e preparação da apresentação) permanece pendente.
+> **Situação final (Etapa 10 concluída — validação automatizada e documentação):** todas as funcionalidades essenciais, complementares e adicionais do TechTrack estão implementadas 100% no frontend via `localStorage` — cadastros auxiliares (`cadastros.js`), equipamentos e detalhes com QR Code/etiqueta (`equipamentos.js` + `js/vendor/qrcode.min.js`), manutenções (`manutencoes.js`), Dashboard com histórico global (`dashboard.js`), Relatórios gerenciais com backup JSON (`relatorios.js`) e ferramenta auxiliar de demonstração (`dev/seed-demonstracao.js`). Os testes automatizados e a auditoria de código foram concluídos com sucesso; a conferência visual manual em navegador (incluindo breakpoints `1440px`, `768px`, `400px`, `360px` e pré-visualização de impressão) deve ser realizada pelo responsável antes da apresentação.
+
+### Limitações conhecidas
+
+- Os dados ficam armazenados localmente no navegador (`localStorage`, limite ~5 MB por origem), sem sincronização entre dispositivos ou usuários.
+- Sem backend, banco de dados remoto ou autenticação.
+- Relatórios apresentados em tabelas e indicadores numéricos (sem biblioteca de gráficos).
+- A leitura de QR Code pela câmera dentro da aplicação está fora do escopo (a etiqueta é lida por qualquer leitor externo).
 
 ---
 

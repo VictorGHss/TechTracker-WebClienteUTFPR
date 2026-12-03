@@ -2063,6 +2063,104 @@ Ao clicar em **Imprimir etiqueta**, o JavaScript aplica uma classe temporária a
 - **O QR Code é salvo no `localStorage`?**
   Não. Ele é gerado dinamicamente a partir do equipamento aberto na tela, evitando duplicação de dados e consumo desnecessário do limite de ~5 MB do `localStorage`.
 
+---
+
+### 6.10 Testes finais e preparação da apresentação ✅ Etapa 10
+
+Esta seção reúne tudo o que você precisa para conduzir a apresentação acadêmica do TechTrack com segurança, clareza e domínio do código real.
+
+---
+
+#### Roteiro de demonstração sugerido (10 passos)
+
+Antes de começar, abra o projeto via servidor estático local (ex.: `http://127.0.0.1:8000/`) em uma janela anônima/limpa e carregue a base fictícia pelo console com `dev/seed-demonstracao.js` (`TechTrackDemo.verificar()` → `TechTrackDemo.carregar()`), que gera **8** equipamentos, **4** operacionais, **2** em manutenção, **1** manutenção aberta, **1** atrasada, **2** garantias vencendo em 30 dias, **5** custos somando **R$ 640,50** e **14** eventos históricos.
+
+1. **Introdução:** explique o problema (pequenas empresas controlam parque de TI em planilhas soltas) e o objetivo do TechTrack (gestão local, simples e 100% no navegador).
+2. **Arquitetura:** mostre a pasta do projeto — 6 páginas HTML (MPA), 1 arquivo `css/style.css`, scripts JS separados por responsabilidade sob `window.TechTrack`, sem frameworks, sem backend e sem CDN.
+3. **Cadastros (`cadastros.html`):** mostre os 3 locais e 4 técnicos (incluindo 1 inativo) e demonstre o bloqueio de exclusão por relacionamento (**RN-07**).
+4. **Equipamentos (`equipamentos.html` e `equipamento.html`):** demonstre busca em tempo real (`input`), filtros combinados (`change`), validação de patrimônio único (**RN-01**) e abra **Detalhes** para mostrar situação operacional calculada (**RN-08**) e histórico do equipamento.
+5. **Dashboard (`index.html`):** mostre os 6 indicadores calculados em tempo de execução e as 10 atividades mais recentes do histórico global.
+6. **Manutenções (`manutencoes.html`):** mostre os filtros de situação/prioridade, o selo `.badge-atrasada` (**RN-09**), a restrição de 1 manutenção ativa por equipamento (**RN-05**) e o cancelamento preservando o registro no histórico (sem exclusão física).
+7. **Relatórios (`relatorios.html`):** percorra os 4 relatórios — Equipamentos, Manutenções, Custos (destacando o custo `R$ 0,00` contabilizado e a data de conclusão obtida do histórico) e Garantias (`Vencida`, `Vence em até 30 dias` pela **RN-10**, `Vigente`).
+8. **Backup (`relatorios.html`):** clique em **Exportar backup** (`techtrack-backup.json`), faça uma edição de teste, importe o backup mostrando a validação completa + `window.confirm()`, e comprove a restauração integral.
+9. **QR Code (`equipamento.html`):** abra um equipamento, mostre o QR Code gerado localmente por `js/vendor/qrcode.min.js` (payload JSON UTF-8 sem URL), baixe o PNG (`Baixar QR Code`) e abra a pré-visualização de **Imprimir etiqueta** (`80 mm × 45 mm`).
+10. **Encerramento:** destaque as limitações conhecidas (armazenamento local por navegador, sem sincronização entre dispositivos, sem autenticação, sem leitor de câmera) e possíveis evoluções futuras (backend/API REST, banco de dados e autenticação).
+
+---
+
+#### Conceitos da disciplina que você deve relacionar ao código
+
+| Conceito da disciplina | Onde mostrar no código real |
+|---|---|
+| Estrutura semântica HTML5 | `<nav>`, `<header>`, `<main>`, `<section>`, `<article>`, `<footer>`, `aria-current="page"` nas 6 páginas |
+| CSS Box Model | `box-sizing: border-box`, variáveis `--espaco-*`, margens, bordas e paddings em `css/style.css` |
+| Flexbox e Grid | `body { display: flex }`, `.lista-indicadores`, `.form-grade`, `.backup-areas`, `.resumo-custos` |
+| Position e Media Queries | `#nav-principal { position: sticky }`, breakpoints `1023px`, `767px`, `400px` e `@media print` |
+| DOM e manipulação segura | `createElement`, `appendChild`, `removeChild` e `textContent` em todos os módulos (zero `innerHTML` autoral) |
+| Eventos (`addEventListener`) | `DOMContentLoaded`, `click`, `submit` (`preventDefault`), `input`, `change` e `afterprint` |
+| Arrays, objetos e funções | CRUD sobre as 5 coleções em `dados.dados`, `filter`, `sort`, `slice` e regras em `js/funcoes.js` |
+| `JSON.stringify` e `JSON.parse` | Persistência em `js/armazenamento.js`, backup em `js/relatorios.js` e payload QR em `js/equipamentos.js` |
+| `localStorage` (Web Storage) | Chave única `techtrack:data:v1`, leitura/escrita centralizada em `js/armazenamento.js` |
+| Promises e `async/await` | Leitura assíncrona do arquivo selecionado com `await arquivo.text()` em `importarBackupJson()` |
+| Criação dinâmica de arquivos e download | `new Blob()`, `URL.createObjectURL()`, `URL.revokeObjectURL()` e `<a download>` em `relatorios.js` |
+| Canvas API (via `QRCode.js`) | `canvas.toDataURL("image/png")` em `obterDataUrlPngQrCode()` (`js/equipamentos.js`) |
+| `window.print()` e `afterprint` | `imprimirEtiquetaEquipamento()` e limpeza da classe `imprimindo-etiqueta` no `body` |
+
+---
+
+#### 13 perguntas prováveis do professor e respostas diretas
+
+1. **Por que o projeto não utiliza React ou Vue?**
+   Porque o escopo são páginas HTML diretas com cadastros e consultas simples. JavaScript puro com manipulação direta do DOM resolve com menos complexidade e aplica exatamente o que foi estudado na disciplina.
+2. **Por que não existe banco de dados?**
+   Um banco de dados exige um servidor backend. O TechTrack é uma aplicação 100% frontend (site estático); o `localStorage` do navegador fornece persistência local suficiente para esse escopo.
+3. **Qual é a diferença entre frontend e backend?**
+   Frontend é tudo que roda no navegador do usuário (HTML, CSS, JavaScript, DOM, `localStorage`). Backend roda em um servidor remoto (APIs, autenticação, banco de dados compartilhado). Mesmo usando Live Server ou `python3 -m http.server`, ele só entrega arquivos estáticos — todo o processamento do TechTrack acontece no navegador.
+4. **Como funciona o `localStorage`?**
+   É um armazenamento chave-valor persistente por origem (domínio + porta), que guarda apenas texto (strings) até ~5 MB. Diferente de variáveis em memória, os dados continuam salvos após fechar ou recarregar o navegador.
+5. **Por que os dados são guardados em um único objeto?**
+   Porque um único envelope `{ versao, atualizadoEm, dados: { ... } }` sob a chave `techtrack:data:v1` simplifica leitura/gravação atômica, versionamento da estrutura e exportação/importação integral de backup.
+6. **Por que as regras de negócio estão centralizadas?**
+   Funções como `calcularSituacaoOperacional()` (RN-08), `manutencaoEstaAtrasada()` (RN-09), `garantiaProximaDoVencimento()` (RN-10) e `dataIsoValida()` ficam em `js/funcoes.js` para garantir uma única fonte de verdade em todas as páginas, evitando divergências entre Dashboard, listagens e Relatórios.
+7. **Como a situação operacional é calculada?**
+   Nunca é salva no equipamento. Em tempo de execução, `calcularSituacaoOperacional(equipamento, manutencoes)` retorna `inativo` ou `descartado` se essa for a situação administrativa; se for `ativo`, verifica se existe manutenção `aberta` ou `em_andamento` vinculada ao `equipamento.id` (`em_manutencao`), senão `operacional`.
+8. **Como funciona a validação de relacionamentos?**
+   Cada entidade referencia outra por ID (`localId`, `equipamentoId`, `tecnicoId`). Os formulários e `validarBackupCompleto()` (usando mapas `Object.create(null)`) verificam se os IDs referenciados existem e se exclusões não quebram vínculos (RN-07).
+9. **Por que a importação utiliza `async/await`?**
+   Porque ler um arquivo escolhido pelo usuário no `<input type="file">` (`arquivo.text()`) é uma operação assíncrona baseada em `Promise` — diferente do `localStorage`, que é síncrono. `async/await` permite tratar leitura, `JSON.parse()` e erros em um fluxo linear com `try/catch/finally`.
+10. **Como o backup protege os dados existentes?**
+    Nenhum dado é gravado antes de: leitura completa, `JSON.parse()`, validação integral de envelope/entidades/relacionamentos/RN-05 e confirmação explícita em `window.confirm()`. Em qualquer erro ou cancelamento, os dados atuais permanecem intactos; mesmo se o `localStorage` estiver corrompido, a área de importação continua habilitada para recuperação.
+11. **Por que o QR Code não contém apenas uma URL?**
+    Porque o `localStorage` é local de cada navegador. Um link aberto em outro celular não encontraria os dados daquele equipamento. Codificar os dados básicos em JSON dentro do QR Code permite identificar o ativo em qualquer leitor, mesmo offline.
+12. **Como o sistema funciona sem internet?**
+    Não há backend, APIs externas nem CDNs. Até a biblioteca `qrcode.min.js` foi incorporada localmente em `js/vendor/` com sua licença MIT.
+13. **Quais são as principais limitações da aplicação?**
+    Dados restritos ao navegador atual (~5 MB), ausência de sincronização entre dispositivos, ausência de login/permissões, relatórios tabulares sem gráficos elaborados e ausência de leitura de QR Code pela câmera interna.
+
+---
+
+#### Checklist de conferência visual manual (obrigatória antes da apresentação)
+
+Como os testes da Etapa 10 executados pelo agente foram automatizados em Node.js (sem navegador gráfico), execute esta conferência manual no seu navegador usando `dev/seed-demonstracao.js`:
+
+- **Breakpoints em todas as 6 páginas (`index.html`, `equipamentos.html`, `equipamento.html`, `manutencoes.html`, `cadastros.html`, `relatorios.html`):**
+  - `1440px` (Desktop): nav lateral fixa, cards alinhados, formulários em 2 colunas, tabelas legíveis.
+  - `768px` (Tablet): nav lateral reduzida, espaçamentos equilibrados, sem corte de texto.
+  - `400px` e `360px` (Celular): nav horizontal no topo, sem overflow horizontal da página, tabelas rolando apenas dentro de `.tabela-wrapper`, botões com largura confortável.
+- **Fluxos interativos no navegador:**
+  - Conferir os 6 indicadores do Dashboard (`8`, `4`, `2`, `1`, `1`, `2`) e 10 atividades recentes.
+  - Exportar `techtrack-backup.json`, editar um registro, reimportar o backup e confirmar a restauração.
+  - Abrir `equipamento.html` de equipamentos de categorias diferentes, baixar o PNG, testar a leitura do QR Code pela câmera do celular e conferir a pré-visualização de **Imprimir etiqueta** (`80 mm × 45 mm`, somente a etiqueta visível).
+
+---
+
+#### Resumo dos testes automatizados da Etapa 10
+
+- **Auditoria estrutural e de segurança:** 6 HTMLs e 9 arquivos JS autorais verificados com **0 achados** (zero `innerHTML` autoral, zero acesso direto a `localStorage` fora de `armazenamento.js`, zero IDs duplicados, zero CDNs).
+- **Sintaxe (`node --check`):** aprovada em todos os arquivos JS.
+- **Suítes automatizadas (Node.js):** Etapa 09 (`9/9`), Etapas 08.2 e 08.2.1 (`18/18`), Etapas 08 e 08.1 (`25/25`) e Regressões Etapas 05, 06, 07, 10 + colisões globais (`6/6`) — total de **58 blocos aprovados, 0 falhas**.
+- *Limitações:* o script original de 60 testes da Etapa 04 não está versionado no repositório; testes visuais em navegador dependem da conferência manual acima.
+
 ## 7. Exemplos de código comentados
 
 🔧 *Esta seção será preenchida com exemplos reais do código do projeto, à medida que as funcionalidades forem implementadas. Cada exemplo incluirá comentários explicando o que o código faz e qual conceito da aula ele demonstra.*
@@ -2312,9 +2410,9 @@ Usar Bootstrap ou Tailwind geraria o estilo automaticamente, mas o código CSS r
 | 07    | Dashboard e histórico                            | ✅ Concluída    |
 | 08    | Relatórios e backup                              | ✅ Concluída   |
 | 09    | QR Code e etiquetas                              | ✅ Concluída   |
-| 10    | Testes, refinamento e preparação da apresentação | 🔧 Pendente    |
+| 10    | Testes, refinamento e preparação da apresentação | ✅ Concluída   |
 
 ---
 
-*Última atualização: Etapa 09 — QR Code e etiquetas.*
+*Última atualização: Etapa 10 — Testes finais, refinamento e preparação da apresentação.*
 *Este documento será expandido a cada etapa de implementação.*
