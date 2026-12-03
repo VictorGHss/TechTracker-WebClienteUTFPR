@@ -87,6 +87,10 @@ var IDS_ERROS_FORMULARIO = [
     "equipamento-situacao-erro"
 ];
 
+// Estado interno da seção de QR Code na página de detalhes (não persistido)
+var equipamentoAtualDetalhes = null;
+var eventosQrCodeRegistrados = false;
+
 // ─────────────────────────────────────────────
 // Inicialização
 // ─────────────────────────────────────────────
@@ -1198,6 +1202,7 @@ function inicializarPaginaDetalhes() {
     var artigoDetalhes = document.getElementById("detalhes-equipamento");
 
     if (!id || id.trim() === "") {
+        equipamentoAtualDetalhes = null;
         if (secaoSelecionar) { secaoSelecionar.hidden = false; }
         if (artigoDetalhes) { artigoDetalhes.hidden = true; }
         return;
@@ -1207,6 +1212,7 @@ function inicializarPaginaDetalhes() {
     try {
         dados = TechTrack.carregarDados();
     } catch (erro) {
+        equipamentoAtualDetalhes = null;
         exibirFeedbackEquipamento("feedback-detalhe-equipamento", "Erro ao carregar dados: " + erro.mensagem, "erro");
         if (secaoSelecionar) { secaoSelecionar.hidden = false; }
         if (artigoDetalhes) { artigoDetalhes.hidden = true; }
@@ -1222,6 +1228,7 @@ function inicializarPaginaDetalhes() {
     }
 
     if (!equipamento) {
+        equipamentoAtualDetalhes = null;
         exibirEstadoEquipamentoNaoEncontrado();
         if (secaoSelecionar) { secaoSelecionar.hidden = false; }
         if (artigoDetalhes) { artigoDetalhes.hidden = true; }
@@ -1300,6 +1307,10 @@ function renderizarDetalhesEquipamento(equipamento, dados) {
     document.getElementById("dado-data-garantia").textContent = equipamento.dataGarantia
         ? TechTrack.formatarData(equipamento.dataGarantia)
         : "Não informada";
+
+    // Identificação por QR Code (derivada dinamicamente, sem persistir no localStorage)
+    registrarEventosQrCodeDetalhes();
+    renderizarQrCodeEquipamento(equipamento);
 
     // Manutenções associadas (somente leitura nesta etapa)
     renderizarManutencoesDoEquipamento(equipamento.id, manutencoes, tecnicos);
@@ -1432,5 +1443,312 @@ function renderizarHistoricoDoEquipamento(equipamentoId, eventos) {
         li.appendChild(spanDesc);
         li.appendChild(spanData);
         lista.appendChild(li);
+    }
+}
+
+// ─────────────────────────────────────────────
+// QR CODE E ETIQUETAS — equipamento.html (Etapa 09)
+// ─────────────────────────────────────────────
+
+/**
+ * Monta o objeto de payload JSON compacto de identificação do equipamento.
+ * Contém apenas os campos de identificação definidos no contrato da Etapa 09,
+ * sem URLs, sem dados sensíveis e sem persistência no localStorage.
+ *
+ * @param {object} equipamento - Objeto equipamento carregado.
+ * @returns {object} Payload estruturado pronto para JSON.stringify().
+ */
+function montarPayloadQrCodeEquipamento(equipamento) {
+    return {
+        aplicacao: "TechTrack",
+        tipo: "equipamento",
+        versaoPayload: 1,
+        equipamentoId: String(equipamento.id || ""),
+        patrimonio: String(equipamento.patrimonio || ""),
+        categoria: String(equipamento.categoria || ""),
+        fabricante: String(equipamento.fabricante || ""),
+        modelo: String(equipamento.modelo || "")
+    };
+}
+
+/**
+ * Serializa o payload do QR Code em JSON preservando caracteres UTF-8.
+ *
+ * @param {object} equipamento - Objeto equipamento.
+ * @returns {string} Texto JSON válido.
+ */
+function serializarPayloadQrCodeEquipamento(equipamento) {
+    return JSON.stringify(montarPayloadQrCodeEquipamento(equipamento));
+}
+
+/**
+ * Gera um nome de arquivo seguro para download da etiqueta PNG a partir do patrimônio.
+ * Remove acentos e caracteres inválidos em nomes de arquivo.
+ *
+ * @param {string} patrimonio - Patrimônio do equipamento.
+ * @returns {string} Nome de arquivo sanitizado (ex.: "techtrack-etiqueta-TT-DEMO-001.png").
+ */
+function sanitizarNomeArquivoQrCode(patrimonio) {
+    var texto = String(patrimonio || "").trim();
+    if (typeof texto.normalize === "function") {
+        texto = texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    }
+    var seguro = texto
+        .replace(/[^A-Za-z0-9_-]+/g, "-")
+        .replace(/-+/g, "-")
+        .replace(/^-+|-+$/g, "");
+
+    if (!seguro) {
+        seguro = "equipamento";
+    }
+    return "techtrack-etiqueta-" + seguro + ".png";
+}
+
+/**
+ * Exibe mensagem acessível na seção de QR Code.
+ *
+ * @param {string} texto - Mensagem explicativa.
+ * @param {string} tipo - "sucesso", "erro" ou "aviso".
+ */
+function exibirFeedbackQrCode(texto, tipo) {
+    var el = document.getElementById("feedback-qrcode-equipamento");
+    if (!el) { return; }
+    el.className = "mensagem-feedback " + tipo;
+    el.textContent = texto;
+    el.hidden = false;
+}
+
+/**
+ * Oculta e limpa a mensagem de feedback da seção de QR Code.
+ */
+function ocultarFeedbackQrCode() {
+    var el = document.getElementById("feedback-qrcode-equipamento");
+    if (!el) { return; }
+    el.hidden = true;
+    el.textContent = "";
+    el.className = "mensagem-feedback";
+}
+
+/**
+ * Registra os eventos dos botões de download e impressão e o evento afterprint
+ * uma única vez na página de detalhes.
+ */
+function registrarEventosQrCodeDetalhes() {
+    if (eventosQrCodeRegistrados) {
+        return;
+    }
+
+    var btnBaixar = document.getElementById("btn-baixar-qrcode");
+    var btnImprimir = document.getElementById("btn-imprimir-etiqueta");
+
+    if (btnBaixar) {
+        btnBaixar.addEventListener("click", baixarQrCodeEquipamento);
+    }
+    if (btnImprimir) {
+        btnImprimir.addEventListener("click", imprimirEtiquetaEquipamento);
+    }
+
+    if (typeof window.addEventListener === "function") {
+        window.addEventListener("afterprint", function () {
+            if (document.body && document.body.classList) {
+                document.body.classList.remove("imprimindo-etiqueta");
+            }
+        });
+    }
+
+    eventosQrCodeRegistrados = true;
+}
+
+/**
+ * Renderiza o QR Code e preenche os dados textuais da etiqueta do equipamento atual.
+ * Utiliza exclusivamente a biblioteca local QRCode.js, sem alterar o localStorage
+ * e sem registrar eventos históricos.
+ *
+ * @param {object} equipamento - Equipamento atualmente aberto em equipamento.html.
+ */
+function renderizarQrCodeEquipamento(equipamento) {
+    var areaQr = document.getElementById("area-qrcode-equipamento");
+    var btnBaixar = document.getElementById("btn-baixar-qrcode");
+    var btnImprimir = document.getElementById("btn-imprimir-etiqueta");
+    var elPatrimonio = document.getElementById("etiqueta-patrimonio");
+    var elModelo = document.getElementById("etiqueta-modelo");
+    var elCategoria = document.getElementById("etiqueta-categoria");
+
+    if (!areaQr) {
+        return;
+    }
+
+    equipamentoAtualDetalhes = equipamento;
+
+    // Preencher dados textuais da etiqueta com textContent (proteção contra XSS)
+    if (elPatrimonio) {
+        elPatrimonio.textContent = equipamento.patrimonio || "—";
+    }
+    if (elModelo) {
+        elModelo.textContent = (equipamento.fabricante || "") + " " + (equipamento.modelo || "");
+    }
+    if (elCategoria) {
+        elCategoria.textContent = ROTULOS_CATEGORIA[equipamento.categoria] || equipamento.categoria || "—";
+    }
+
+    // Limpar QR Code anterior sem usar innerHTML
+    while (areaQr.firstChild) {
+        areaQr.removeChild(areaQr.firstChild);
+    }
+
+    // Manter botões desabilitados até confirmar geração bem-sucedida
+    if (btnBaixar) { btnBaixar.disabled = true; }
+    if (btnImprimir) { btnImprimir.disabled = true; }
+
+    if (typeof window.QRCode !== "function") {
+        exibirFeedbackQrCode(
+            "Biblioteca local de QR Code não carregada. Os demais dados do equipamento permanecem disponíveis.",
+            "erro"
+        );
+        return;
+    }
+
+    var payloadTexto = serializarPayloadQrCodeEquipamento(equipamento);
+    var nivelCorrecao = (window.QRCode.CorrectLevel && window.QRCode.CorrectLevel.H !== undefined)
+        ? window.QRCode.CorrectLevel.H
+        : 2;
+
+    try {
+        new window.QRCode(areaQr, {
+            text: payloadTexto,
+            width: 180,
+            height: 180,
+            colorDark: "#000000",
+            colorLight: "#FFFFFF",
+            correctLevel: nivelCorrecao
+        });
+
+        // Verificar se a biblioteca efetivamente produziu saída visual na área
+        if (!areaQr.firstChild) {
+            throw new Error("Nenhum elemento visual foi gerado.");
+        }
+    } catch (erroQr) {
+        while (areaQr.firstChild) {
+            areaQr.removeChild(areaQr.firstChild);
+        }
+        exibirFeedbackQrCode(
+            "Não foi possível gerar o QR Code para este equipamento: " +
+            (erroQr && erroQr.message ? erroQr.message : "conteúdo incompatível com a capacidade do código."),
+            "erro"
+        );
+        return;
+    }
+
+    ocultarFeedbackQrCode();
+    if (btnBaixar) { btnBaixar.disabled = false; }
+    if (btnImprimir) { btnImprimir.disabled = false; }
+}
+
+/**
+ * Obtém a representação PNG em Data URL gerada pela biblioteca local QRCode.js.
+ * Prioriza canvas.toDataURL("image/png") e usa <img src="data:image/png..."> como fallback.
+ *
+ * @returns {string|null} Data URL PNG ou null se não for possível exportar.
+ */
+function obterDataUrlPngQrCode() {
+    var areaQr = document.getElementById("area-qrcode-equipamento");
+    if (!areaQr) {
+        return null;
+    }
+
+    var canvas = (typeof areaQr.querySelector === "function") ? areaQr.querySelector("canvas") : null;
+    if (canvas && typeof canvas.toDataURL === "function") {
+        try {
+            var dataUrlCanvas = canvas.toDataURL("image/png");
+            if (typeof dataUrlCanvas === "string" && dataUrlCanvas.indexOf("data:image/png") === 0) {
+                return dataUrlCanvas;
+            }
+        } catch (erroCanvas) {
+            // Tenta fallback via <img> antes de falhar
+        }
+    }
+
+    var imagem = (typeof areaQr.querySelector === "function") ? areaQr.querySelector("img") : null;
+    if (imagem && typeof imagem.src === "string" && imagem.src.indexOf("data:image/png") === 0) {
+        return imagem.src;
+    }
+
+    return null;
+}
+
+/**
+ * Faz o download do QR Code do equipamento atualmente aberto em formato PNG.
+ */
+function baixarQrCodeEquipamento() {
+    if (!equipamentoAtualDetalhes) {
+        exibirFeedbackQrCode("Nenhum equipamento carregado para baixar o QR Code.", "erro");
+        return;
+    }
+
+    var dataUrl = obterDataUrlPngQrCode();
+    if (!dataUrl) {
+        exibirFeedbackQrCode(
+            "Não foi possível exportar a imagem PNG do QR Code neste navegador.",
+            "erro"
+        );
+        return;
+    }
+
+    var nomeArquivo = sanitizarNomeArquivoQrCode(equipamentoAtualDetalhes.patrimonio);
+    var linkDownload = null;
+
+    try {
+        linkDownload = document.createElement("a");
+        linkDownload.href = dataUrl;
+        linkDownload.download = nomeArquivo;
+        linkDownload.hidden = true;
+
+        document.body.appendChild(linkDownload);
+        linkDownload.click();
+    } catch (erroDownload) {
+        exibirFeedbackQrCode(
+            "Erro ao iniciar o download da etiqueta: " + (erroDownload.message || "falha inesperada."),
+            "erro"
+        );
+        return;
+    } finally {
+        if (linkDownload && linkDownload.parentNode) {
+            linkDownload.parentNode.removeChild(linkDownload);
+        }
+    }
+
+    exibirFeedbackQrCode("QR Code baixado com sucesso (" + nomeArquivo + ").", "sucesso");
+}
+
+/**
+ * Aciona a impressão isolada da etiqueta do equipamento atual via window.print().
+ * Aplica uma classe temporária ao body, removida automaticamente no evento afterprint.
+ */
+function imprimirEtiquetaEquipamento() {
+    if (!equipamentoAtualDetalhes) {
+        exibirFeedbackQrCode("Nenhum equipamento carregado para imprimir a etiqueta.", "erro");
+        return;
+    }
+
+    var areaQr = document.getElementById("area-qrcode-equipamento");
+    if (!areaQr || !areaQr.firstChild) {
+        exibirFeedbackQrCode("O QR Code ainda não foi gerado para impressão.", "erro");
+        return;
+    }
+
+    if (document.body && document.body.classList) {
+        document.body.classList.add("imprimindo-etiqueta");
+    }
+
+    try {
+        window.print();
+    } catch (erroImpressao) {
+        if (document.body && document.body.classList) {
+            document.body.classList.remove("imprimindo-etiqueta");
+        }
+        exibirFeedbackQrCode(
+            "Não foi possível abrir a impressão: " + (erroImpressao.message || "falha inesperada."),
+            "erro"
+        );
     }
 }

@@ -139,6 +139,38 @@
           </dl>
         </section>
 
+        <!-- Identificação por QR Code -->
+        <section id="secao-qrcode-equipamento" aria-labelledby="titulo-qrcode-equip">
+          <h3 id="titulo-qrcode-equip">Identificação por QR Code</h3>
+
+          <p
+            id="feedback-qrcode-equipamento"
+            class="mensagem-feedback"
+            role="status"
+            aria-live="polite"
+            hidden
+          ></p>
+
+          <div class="qrcode-conteudo">
+            <div id="etiqueta-equipamento" class="etiqueta-equipamento" aria-label="Etiqueta de identificação do equipamento">
+              <div class="etiqueta-qrcode-box">
+                <div id="area-qrcode-equipamento" class="area-qrcode-equipamento" aria-label="QR Code do equipamento"></div>
+              </div>
+              <div class="etiqueta-info">
+                <p class="etiqueta-marca">TechTrack</p>
+                <p class="etiqueta-patrimonio" id="etiqueta-patrimonio">—</p>
+                <p class="etiqueta-modelo" id="etiqueta-modelo">—</p>
+                <p class="etiqueta-categoria" id="etiqueta-categoria">—</p>
+              </div>
+            </div>
+
+            <div class="qrcode-acoes">
+              <button type="button" id="btn-baixar-qrcode" disabled>Baixar QR Code</button>
+              <button type="button" id="btn-imprimir-etiqueta" class="btn-secundario" disabled>Imprimir etiqueta</button>
+            </div>
+          </div>
+        </section>
+
         <!-- Manutenções relacionadas -->
         <section id="secao-manutencoes" aria-labelledby="titulo-manut-equip">
           <h3 id="titulo-manut-equip">Manutenções</h3>
@@ -191,6 +223,7 @@
   <script src="js/dados.js" defer></script>
   <script src="js/funcoes.js" defer></script>
   <script src="js/armazenamento.js" defer></script>
+  <script src="js/vendor/qrcode.min.js" defer></script>
   <script src="js/equipamentos.js" defer></script>
 </body>
 </html>

@@ -1942,9 +1942,126 @@ Para agilizar testes visuais e a demonstração para o professor sem precisar ca
 
 > **Segurança:** o bloqueio de host (`localhost` ou `127.0.0.1`) acontece antes de qualquer acesso ao armazenamento; `verificar()` e `carregar()` consultam o estado via `TechTrack.lerDadosSemInicializar()` (sem gravar nem inicializar chave ausente antecipadamente); se houver qualquer registro existente ou dado corrompido a operação é abortada; e o seed só é persistido em uma única chamada a `TechTrack.salvarDados()` **após** a confirmação explícita em `window.confirm()`.
 
-### 6.9 QR Code
+### 6.9 QR Code ✅ Etapa 09
 
-*A ser preenchido na etapa 09 — QR Code e etiquetas.*
+#### O que é um QR Code?
+
+Um **QR Code** (*Quick Response Code*) é um código de barras bidimensional capaz de armazenar texto estruturado (como JSON) em uma matriz de módulos pretos sobre fundo branco. Câmeras de celular conseguem lê-lo instantaneamente graças aos marcadores de posição nos cantos e aos bits de correção de erros — no TechTrack usamos o nível **H** (`QRCode.CorrectLevel.H`), que tolera até ~30% de desgaste na etiqueta impressa.
+
+---
+
+#### Como o TechTrack monta o conteúdo JSON (e por que não usa URL)
+
+Como o TechTrack é 100% frontend e armazena dados no `localStorage` de cada navegador, codificar uma URL como `equipamento.html?id=...` não funcionaria se outro celular lesse a etiqueta: o outro dispositivo não teria acesso ao `localStorage` do computador onde o equipamento foi cadastrado.
+
+Por isso, o QR Code carrega um **payload JSON compacto** diretamente com os dados essenciais de identificação, montado em `js/equipamentos.js`:
+
+```javascript
+function montarPayloadQrCodeEquipamento(equipamento) {
+    return {
+        aplicacao: "TechTrack",
+        tipo: "equipamento",
+        versaoPayload: 1,
+        equipamentoId: String(equipamento.id || ""),
+        patrimonio: String(equipamento.patrimonio || ""),
+        categoria: String(equipamento.categoria || ""),
+        fabricante: String(equipamento.fabricante || ""),
+        modelo: String(equipamento.modelo || "")
+    };
+}
+```
+
+O objeto é convertido em texto com `JSON.stringify()`, preservando acentos UTF-8. O QR Code é **derivado em tempo de execução**: não ocupa espaço no `localStorage` e não gera eventos históricos.
+
+---
+
+#### Como a biblioteca local converte o texto em imagem
+
+A biblioteca `qrcode.js` (`davidshimjs/qrcodejs`, licença MIT, commit `04f46c6a0708418cb7b96fc563eacae0fbf77674`) foi incorporada localmente em `js/vendor/qrcode.min.js` (junto à licença em `js/vendor/LICENSE-qrcodejs.txt`) e carregada com `defer` **somente em `equipamento.html`**, sem CDN nem internet.
+
+Ao abrir um equipamento, `renderizarQrCodeEquipamento()` limpa a área anterior sem `innerHTML` e instancia o construtor `QRCode`:
+
+```javascript
+new window.QRCode(areaQr, {
+    text: payloadTexto,
+    width: 180,
+    height: 180,
+    colorDark: "#000000",
+    colorLight: "#FFFFFF",
+    correctLevel: nivelCorrecao
+});
+```
+
+Se a biblioteca falhar ou não estiver carregada, uma mensagem de erro acessível é exibida em `#feedback-qrcode-equipamento`, os botões permanecem desabilitados e o restante da página de detalhes continua funcionando normalmente.
+
+---
+
+#### Como funciona o download em PNG
+
+O botão **Baixar QR Code** lê a imagem real produzida pela biblioteca, priorizando `canvas.toDataURL("image/png")` (com fallback para `<img src="data:image/png...">`), sanitiza o patrimônio para compor um nome de arquivo seguro (ex.: `techtrack-etiqueta-TT-DEMO-001.png`) e aciona um link temporário `<a download>`:
+
+```javascript
+var linkDownload = document.createElement("a");
+linkDownload.href = dataUrl;
+linkDownload.download = nomeArquivo;
+linkDownload.hidden = true;
+document.body.appendChild(linkDownload);
+linkDownload.click();
+```
+
+---
+
+#### Como o CSS de impressão (`@media print`) isola a etiqueta
+
+Ao clicar em **Imprimir etiqueta**, o JavaScript aplica uma classe temporária ao `body` (removida no evento `afterprint`) e chama `window.print()`. Em `css/style.css`, a regra `@media print` oculta navegação lateral, cabeçalho, breadcrumbs, demais seções, botões e rodapé, mantendo visível apenas `#etiqueta-equipamento` em dimensões físicas (`80mm × 45mm`, com QR Code `30mm × 30mm` e margem branca):
+
+```css
+@media print {
+  #nav-principal, .pagina-cabecalho, .pagina-rodape,
+  #secao-identificacao, #secao-localizacao, #secao-situacao,
+  #secao-manutencoes, #secao-historico, .qrcode-acoes {
+    display: none !important;
+  }
+
+  #etiqueta-equipamento {
+    width: 80mm;
+    min-height: 45mm;
+    border: 0.4mm solid #000000;
+  }
+
+  .area-qrcode-equipamento {
+    width: 30mm !important;
+    height: 30mm !important;
+  }
+}
+```
+
+---
+
+#### Conceitos aplicados e limitações
+
+| Conceito | Onde aparece na Etapa 09 |
+|---|---|
+| JSON (`JSON.stringify`) | Serialização do payload compacto de identificação |
+| DOM seguro (`createElement`, `textContent`, `querySelector`) | Preenchimento da etiqueta, limpeza e link de download |
+| Canvas API (`canvas.toDataURL("image/png")`) | Exportação da imagem PNG gerada no navegador |
+| BOM e eventos (`window.print()`, `afterprint`) | Acionamento e restauração do estado de impressão |
+| CSS `@media print` e unidades físicas (`mm`, `pt`) | Isolamento e dimensionamento da etiqueta em folha A4 |
+
+**Limitações conhecidas:** a leitura do QR Code pela câmera dentro do TechTrack continua fora do escopo (a etiqueta é lida por qualquer leitor externo), e os dados completos permanecem locais ao navegador em `localStorage`.
+
+---
+
+#### Perguntas prováveis do professor e respostas
+
+- **Por que o QR Code não contém um link direto para `equipamento.html?id=...`?**
+  Porque o TechTrack não tem servidor nem banco de dados central. O `localStorage` só existe no navegador onde o cadastro foi feito; colocar os dados básicos em JSON dentro do QR Code permite identificar o equipamento em qualquer celular, mesmo offline.
+- **Por que a biblioteca foi baixada em `js/vendor/` em vez de usar CDN?**
+  Para atender ao requisito de funcionamento offline e sem dependências externas em tempo de execução (RNF-04), mantendo a licença MIT original no repositório.
+- **Como o sistema imprime só a etiqueta sem criar outra página HTML?**
+  Com `@media print` no `css/style.css`: as regras escondem os demais elementos na hora da impressão e definem o tamanho físico da etiqueta em milímetros (`80mm × 45mm`).
+- **O QR Code é salvo no `localStorage`?**
+  Não. Ele é gerado dinamicamente a partir do equipamento aberto na tela, evitando duplicação de dados e consumo desnecessário do limite de ~5 MB do `localStorage`.
 
 ## 7. Exemplos de código comentados
 
@@ -2194,10 +2311,10 @@ Usar Bootstrap ou Tailwind geraria o estilo automaticamente, mas o código CSS r
 | 06    | CRUD de manutenções                              | ✅ Concluída    |
 | 07    | Dashboard e histórico                            | ✅ Concluída    |
 | 08    | Relatórios e backup                              | ✅ Concluída   |
-| 09    | QR Code e etiquetas                              | 🔧 Pendente    |
+| 09    | QR Code e etiquetas                              | ✅ Concluída   |
 | 10    | Testes, refinamento e preparação da apresentação | 🔧 Pendente    |
 
 ---
 
-*Última atualização: Etapa 08 — Relatórios e backup.*
+*Última atualização: Etapa 09 — QR Code e etiquetas.*
 *Este documento será expandido a cada etapa de implementação.*

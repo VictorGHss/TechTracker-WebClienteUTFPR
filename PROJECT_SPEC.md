@@ -519,7 +519,7 @@ techtrack:data:v1
 - [ ] O histórico registra automaticamente todos os eventos previstos.
 - [x] A exportação gera um arquivo JSON com todos os dados.
 - [x] A importação com arquivo inválido não altera os dados existentes.
-- [ ] QR Code é gerado e pode ser baixado para qualquer equipamento. *(funcionalidade adicional)*
+- [x] QR Code é gerado e pode ser baixado para qualquer equipamento. *(funcionalidade adicional)*
 - [ ] A aplicação funciona sem conexão com internet.
 - [ ] A aplicação é utilizável em celulares a partir de 360px de largura.
 
@@ -541,7 +541,7 @@ techtrack:data:v1
 | 06    | CRUD de manutenções                              | ✅ Concluída   |
 | 07    | Dashboard e histórico                            | ✅ Concluída   |
 | 08    | Relatórios e backup                              | ✅ Concluída   |
-| 09    | QR Code e etiquetas                              | 🔧 Pendente    |
+| 09    | QR Code e etiquetas                              | ✅ Concluída   |
 | 10    | Testes, refinamento e preparação da apresentação | 🔧 Pendente    |
 
 ---
@@ -1070,4 +1070,51 @@ Nenhum relatório modifica os dados armazenados nem persiste indicadores derivad
 - **Validação:** o conjunto gerado é aprovado integralmente por `validarBackupCompleto()` (incluindo proteção de mapas da Etapa 08.1) e produz os indicadores esperados (`8` equipamentos, `4` operacionais, `2` em manutenção, `1` aberta, `1` atrasada, `2` garantias vencendo em 30 dias; custos: `5` registros somando `R$ 640,50`).
 - **Testes automatizados (Node.js):** `18 passaram, 0 falharam` na suíte dedicada da Etapa 08.2/08.2.1 + `25 passaram, 0 falharam` na Etapa 08/08.1 + `5 passaram, 0 falharam` na regressão das Etapas 05–07.
 
-*Última atualização: Etapa 08 — Relatórios e backup.*
+---
+
+## 27. Notas técnicas da Etapa 09
+
+### Requisito atendido e arquivos criados/atualizados
+
+- **RF-16 implementado:** geração de QR Code individual para cada equipamento na página de detalhes (`equipamento.html`), com visualização em tela, download em PNG e impressão isolada de etiqueta.
+- **Biblioteca local incorporada (sem CDN):**
+  - `js/vendor/qrcode.min.js` — obtida de `https://github.com/davidshimjs/qrcodejs`, commit fixado `04f46c6a0708418cb7b96fc563eacae0fbf77674`.
+  - `js/vendor/LICENSE-qrcodejs.txt` — licença MIT original (Copyright (c) 2012 davidshimjs) preservada integralmente.
+- **`equipamento.html`** (atualizado) — adicionada a seção `#secao-qrcode-equipamento` dentro de `#detalhes-equipamento` (com `#etiqueta-equipamento`, `#area-qrcode-equipamento`, `#feedback-qrcode-equipamento`, `#btn-baixar-qrcode` e `#btn-imprimir-etiqueta`) e carregamento de `js/vendor/qrcode.min.js` com `defer` antes de `js/equipamentos.js` (somente nesta página).
+- **`js/equipamentos.js`** (atualizado) — adicionadas funções para montagem/serialização do payload JSON, geração do QR Code com `QRCode.CorrectLevel.H`, download em PNG com sanitização de nome de arquivo e impressão isolada com `window.print()` e `afterprint`.
+- **`css/style.css`** (atualizado) — adicionadas as seções 15 (estilização responsiva da etiqueta e quiet zone nos breakpoints 1440px, 768px, 400px e 360px) e 16 (`@media print` isolando `#etiqueta-equipamento` em `80mm × 45mm` com QR Code `30mm × 30mm` em folha A4).
+
+### Contrato do payload JSON
+
+O QR Code codifica uma representação compacta em JSON (`JSON.stringify()`), **sem URL**, pois os dados do TechTrack residem no `localStorage` local de cada navegador:
+
+```javascript
+{
+  aplicacao: "TechTrack",
+  tipo: "equipamento",
+  versaoPayload: 1,
+  equipamentoId: "...",
+  patrimonio: "...",
+  categoria: "...",
+  fabricante: "...",
+  modelo: "..."
+}
+```
+
+- Preserva caracteres UTF-8 (incluindo acentos) e exclui dados desnecessários (número de série, localização, contatos, custos ou histórico).
+- É derivado dinamicamente em tempo de execução: **nenhum campo de QR Code é salvo no `localStorage`** e **nenhum evento histórico é criado**.
+- A **leitura de QR Code pela câmera** dentro do TechTrack permanece **fora do escopo**.
+
+### Download PNG e impressão de etiqueta
+
+- **Download PNG:** prioriza `canvas.toDataURL("image/png")` da saída real da biblioteca e usa `<img src="data:image/png...">` como fallback; gera nome seguro `techtrack-etiqueta-<PATRIMONIO>.png` removendo acentos e caracteres inválidos.
+- **Impressão:** aciona `window.print()` aplicando a classe temporária `imprimindo-etiqueta` no `body` (removida em `afterprint`); `@media print` oculta navegação, cabeçalho, breadcrumbs, demais seções, botões, feedbacks e rodapé, imprimindo exclusivamente `#etiqueta-equipamento` (`80mm × 45mm`, QR `30mm × 30mm`).
+
+### Testes executados (Node.js) — Etapa 09
+
+- **Etapa 09 (9 blocos cobrindo os cenários de integração, download, impressão e segurança autoral):** `9 passaram, 0 falharam`.
+- **Regressão Etapas 08.2 e 08.2.1:** `18 passaram, 0 falharam`.
+- **Regressão Etapas 08 e 08.1:** `25 passaram, 0 falharam`.
+- **Regressão Etapas 05, 06 e 07 + colisões globais:** `5 passaram, 0 falharam`.
+
+*Última atualização: Etapa 09 — QR Code e etiquetas.*

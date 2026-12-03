@@ -20,8 +20,8 @@ O objetivo é construir uma aplicação web funcional, organizada e com boa apre
 - localStorage (Web Storage)
 - JSON
 
-Sem frameworks, sem backend, sem dependências externas.
-A biblioteca qrcode.js será incluída localmente na etapa de QR Code.
+Sem frameworks, sem backend, sem dependências externas em tempo de execução (sem CDN).
+A biblioteca `qrcode.js` (`davidshimjs/qrcodejs`, licença MIT) está incorporada localmente em `js/vendor/`.
 
 ---
 
@@ -48,7 +48,10 @@ TechTrack/
 │   ├── equipamentos.js     # CRUD de equipamentos, filtros, histórico e detalhes ✅
 │   ├── manutencoes.js      # CRUD de manutenções, atrasos, filtros e histórico ✅
 │   ├── dashboard.js        # Indicadores calculados do painel e atividades recentes ✅
-│   └── relatorios.js       # Relatórios gerenciais e backup JSON ✅
+│   ├── relatorios.js       # Relatórios gerenciais e backup JSON ✅
+│   └── vendor/
+│       ├── qrcode.min.js         # Biblioteca local QRCode.js (MIT) ✅
+│       └── LICENSE-qrcodejs.txt  # Licença MIT da biblioteca QRCode.js ✅
 │
 └── assets/
     └── imagens/
@@ -95,7 +98,7 @@ TechTrack/
 | 06    | CRUD de manutenções                              | ✅ Concluída   |
 | 07    | Dashboard e histórico                            | ✅ Concluída   |
 | 08    | Relatórios e backup                              | ✅ Concluída   |
-| 09    | QR Code e etiquetas                              | 🔧 Pendente    |
+| 09    | QR Code e etiquetas                              | ✅ Concluída   |
 | 10    | Testes, refinamento e preparação da apresentação | 🔧 Pendente    |
 
 ---
@@ -115,7 +118,7 @@ A forma recomendada é usar um servidor estático local, como a extensão **Live
 
 A abertura direta via `file://` (clicando duas vezes no arquivo) pode funcionar na maioria dos navegadores, mas o comportamento do localStorage pode variar. Recomenda-se o servidor estático local para evitar inconsistências.
 
-> **Situação atual (Etapa 08 concluída):** a camada de dados, cadastros auxiliares (`cadastros.js`), equipamentos (`equipamentos.js`), manutenções (`manutencoes.js`), Dashboard com histórico global (`dashboard.js`) e os **Relatórios gerenciais com backup JSON** (`relatorios.js`) estão funcionando 100% no frontend via `localStorage` — com relatórios de equipamentos, manutenções, custos (em BRL com conclusão via histórico) e garantias (RN-10), além de exportação do envelope JSON completo (`techtrack-backup.json`) e importação assíncrona com validação integral, confirmação explícita e recuperação de armazenamento corrompido. A geração de QR Code e etiquetas será implementada na Etapa 09.
+> **Situação atual (Etapa 09 concluída):** todas as funcionalidades essenciais, complementares e a adicional de **QR Code e etiquetas** estão implementadas 100% no frontend via `localStorage` — cadastros auxiliares (`cadastros.js`), equipamentos e detalhes com QR Code (`equipamentos.js` + `js/vendor/qrcode.min.js`, download PNG e impressão isolada em `equipamento.html`), manutenções (`manutencoes.js`), Dashboard com histórico global (`dashboard.js`) e Relatórios gerenciais com backup JSON (`relatorios.js`). A Etapa 10 (testes finais, refinamento e preparação da apresentação) permanece pendente.
 
 ---
 

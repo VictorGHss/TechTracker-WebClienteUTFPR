@@ -1266,3 +1266,224 @@ tbody tr:hover {
     padding: var(--espaco-xs);
   }
 }
+
+
+/* ==========================================================================
+   15. QR CODE E ETIQUETAS (equipamento.html — Etapa 09)
+   Exibição nítida da etiqueta na tela, responsividade e impressão isolada.
+   ========================================================================== */
+
+.qrcode-conteudo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-md);
+  align-items: flex-start;
+}
+
+.etiqueta-equipamento {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-lg);
+  padding: var(--espaco-md);
+  background-color: var(--cor-superficie);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio-borda);
+  max-width: 100%;
+}
+
+/* Quiet zone clara ao redor do QR Code para leitura confiável */
+.etiqueta-qrcode-box {
+  background-color: #FFFFFF;
+  padding: 10px;
+  border: 1px solid var(--cor-borda);
+  border-radius: 4px;
+  flex-shrink: 0;
+  line-height: 0;
+}
+
+.area-qrcode-equipamento {
+  width: 180px;
+  height: 180px;
+  max-width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #FFFFFF;
+}
+
+.area-qrcode-equipamento canvas,
+.area-qrcode-equipamento img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.etiqueta-info {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-xs);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.etiqueta-marca {
+  font-size: 0.75rem;
+  font-weight: bold;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--cor-azul);
+}
+
+.etiqueta-patrimonio {
+  font-size: 1.25rem;
+  font-weight: bold;
+  color: var(--cor-texto);
+  line-height: 1.2;
+}
+
+.etiqueta-modelo {
+  font-size: 0.92rem;
+  color: var(--cor-texto);
+}
+
+.etiqueta-categoria {
+  font-size: 0.82rem;
+  color: var(--cor-texto-sec);
+}
+
+.qrcode-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-sm);
+}
+
+@media (max-width: 767px) {
+  .qrcode-conteudo {
+    align-items: stretch;
+  }
+
+  .etiqueta-equipamento {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: var(--espaco-md);
+  }
+
+  .qrcode-acoes {
+    flex-direction: column;
+  }
+
+  .qrcode-acoes button {
+    width: 100%;
+  }
+}
+
+@media (max-width: 400px) {
+  .area-qrcode-equipamento {
+    width: 150px;
+    height: 150px;
+  }
+}
+
+/* ==========================================================================
+   16. IMPRESSÃO DE ETIQUETA (@media print)
+   Imprime somente a etiqueta (~80mm x 45mm, QR ~30mm x 30mm) em folha A4.
+   ========================================================================== */
+
+@media print {
+  @page {
+    size: A4;
+    margin: 10mm;
+  }
+
+  body {
+    display: block;
+    background-color: #FFFFFF;
+    color: #000000;
+    min-height: auto;
+  }
+
+  #nav-principal,
+  .pagina-cabecalho,
+  .pagina-rodape,
+  #feedback-detalhe-equipamento,
+  #msg-selecionar-equipamento,
+  #secao-identificacao,
+  #secao-localizacao,
+  #secao-situacao,
+  #secao-manutencoes,
+  #secao-historico,
+  #titulo-qrcode-equip,
+  #feedback-qrcode-equipamento,
+  .qrcode-acoes {
+    display: none !important;
+  }
+
+  .pagina-wrapper,
+  #conteudo-principal,
+  #detalhes-equipamento,
+  #secao-qrcode-equipamento,
+  .qrcode-conteudo {
+    display: block !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+    background: transparent !important;
+    overflow: visible !important;
+  }
+
+  #etiqueta-equipamento {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    text-align: left !important;
+    width: 80mm;
+    min-height: 45mm;
+    padding: 3.5mm;
+    gap: 3.5mm;
+    border: 0.4mm solid #000000;
+    border-radius: 1.5mm;
+    background-color: #FFFFFF !important;
+    box-shadow: none !important;
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+
+  .etiqueta-qrcode-box {
+    padding: 2mm;
+    border: none;
+    background-color: #FFFFFF !important;
+  }
+
+  .area-qrcode-equipamento {
+    width: 30mm !important;
+    height: 30mm !important;
+  }
+
+  .area-qrcode-equipamento canvas,
+  .area-qrcode-equipamento img {
+    width: 30mm !important;
+    height: 30mm !important;
+  }
+
+  .etiqueta-marca {
+    font-size: 7pt;
+    color: #000000;
+  }
+
+  .etiqueta-patrimonio {
+    font-size: 11pt;
+    color: #000000;
+  }
+
+  .etiqueta-modelo {
+    font-size: 8.5pt;
+    color: #000000;
+  }
+
+  .etiqueta-categoria {
+    font-size: 7.5pt;
+    color: #333333;
+  }
+}
