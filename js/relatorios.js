@@ -980,12 +980,13 @@ function validarBackupCompleto(objeto) {
     var manutencoes = objeto.dados.manutencoes;
     var eventos = objeto.dados.eventos;
 
-    // Mapas de referência para validação de IDs únicos e relacionamentos
-    var mapaLocais = {};
-    var mapaTecnicos = {};
-    var mapaEquipamentos = {};
-    var mapaManutencoes = {};
-    var mapaEventos = {};
+    // Mapas sem protótipo (Object.create(null)) para evitar colisão com propriedades
+    // herdadas de Object.prototype como "constructor", "toString", "hasOwnProperty" ou "__proto__"
+    var mapaLocais = Object.create(null);
+    var mapaTecnicos = Object.create(null);
+    var mapaEquipamentos = Object.create(null);
+    var mapaManutencoes = Object.create(null);
+    var mapaEventos = Object.create(null);
 
     // 2. Validação de locais
     for (var iLoc = 0; iLoc < locais.length; iLoc++) {
@@ -1054,8 +1055,8 @@ function validarBackupCompleto(objeto) {
     }
 
     // 4. Validação de equipamentos (incluindo RN-01, RN-02 e RN-03)
-    var patrimoniosUsados = {};
-    var seriesUsadas = {};
+    var patrimoniosUsados = Object.create(null);
+    var seriesUsadas = Object.create(null);
 
     for (var iEq = 0; iEq < equipamentos.length; iEq++) {
         var eq = equipamentos[iEq];
@@ -1146,7 +1147,7 @@ function validarBackupCompleto(objeto) {
     }
 
     // 5. Validação de manutenções (incluindo integridade referencial e RN-05)
-    var manutencaoAtivaPorEquip = {};
+    var manutencaoAtivaPorEquip = Object.create(null);
 
     for (var iMan = 0; iMan < manutencoes.length; iMan++) {
         var man = manutencoes[iMan];
