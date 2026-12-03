@@ -14,7 +14,7 @@
  *   - Permite gravação somente quando TODAS as cinco coleções estiverem vazias.
  *   - Nunca limpa, mescla ou sobrescreve dados existentes ou corrompidos.
  *   - Exige confirmação explícita via window.confirm() antes de gravar.
- *   - Utiliza exclusivamente TechTrack.carregarDados() e TechTrack.salvarDados().
+ *   - Utiliza exclusivamente TechTrack.lerDadosSemInicializar() e TechTrack.salvarDados().
  */
 
 (function (global) {
@@ -57,7 +57,7 @@
 
         var exigidos = [
             { nome: "VERSAO_DADOS", tipo: "number" },
-            { nome: "carregarDados", tipo: "function" },
+            { nome: "lerDadosSemInicializar", tipo: "function" },
             { nome: "salvarDados", tipo: "function" },
             { nome: "obterDataAtualIsoLocal", tipo: "function" },
             { nome: "somarDiasDataIsoLocal", tipo: "function" },
@@ -519,19 +519,33 @@
      */
     function verificar() {
         var ambiente = verificarAmbienteLocal();
-        var modulos = verificarModulosTechTrack();
         var resumo = {
             ambientePermitido: ambiente.permitido,
             host: ambiente.host,
-            modulosDisponiveis: modulos.disponivel,
-            modulosAusentes: modulos.ausentes,
+            modulosDisponiveis: false,
+            modulosAusentes: [],
             leituraOk: false,
+            chaveExistente: false,
             erroLeitura: null,
             baseVazia: false,
             contagens: null,
             prontoParaCarregar: false,
             mensagem: ""
         };
+
+        // 1. Bloquear host não autorizado imediatamente, antes de qualquer acesso ao armazenamento
+        if (!ambiente.permitido) {
+            resumo.mensagem = "Host não autorizado (" + resumo.host + "). Permitido somente em localhost ou 127.0.0.1.";
+            if (global.console && global.console.warn) {
+                global.console.warn("[TechTrackDemo]", resumo.mensagem);
+            }
+            return resumo;
+        }
+
+        // 2. Verificar módulos necessários
+        var modulos = verificarModulosTechTrack();
+        resumo.modulosDisponiveis = modulos.disponivel;
+        resumo.modulosAusentes = modulos.ausentes;
 
         if (!modulos.disponivel) {
             resumo.mensagem = "Módulos obrigatórios do TechTrack não encontrados: " + modulos.ausentes.join(", ") + ".";
@@ -541,9 +555,10 @@
             return resumo;
         }
 
+        // 3. Consultar armazenamento sem inicializar chave ausente
         var dadosAtuais;
         try {
-            dadosAtuais = global.TechTrack.carregarDados();
+            dadosAtuais = global.TechTrack.lerDadosSemInicializar();
         } catch (erro) {
             resumo.erroLeitura = (erro && erro.mensagem) ? erro.mensagem : "Erro desconhecido ao ler os dados.";
             resumo.mensagem = "Armazenamento corrompido ou inacessível (conteúdo preservado): " + resumo.erroLeitura;
@@ -554,6 +569,26 @@
         }
 
         resumo.leituraOk = true;
+
+        if (dadosAtuais === null) {
+            resumo.chaveExistente = false;
+            resumo.contagens = {
+                equipamentos: 0,
+                manutencoes: 0,
+                locais: 0,
+                tecnicos: 0,
+                eventos: 0
+            };
+            resumo.baseVazia = true;
+            resumo.prontoParaCarregar = true;
+            resumo.mensagem = "Ambiente local válido e base vazia (chave ainda não inicializada). Pronto para executar TechTrackDemo.carregar().";
+            if (global.console && global.console.info) {
+                global.console.info("[TechTrackDemo]", resumo.mensagem, resumo.contagens);
+            }
+            return resumo;
+        }
+
+        resumo.chaveExistente = true;
         resumo.contagens = {
             equipamentos: dadosAtuais.dados.equipamentos.length,
             manutencoes: dadosAtuais.dados.manutencoes.length,
@@ -567,11 +602,9 @@
             totalRegistros += resumo.contagens[COLECOES_OBRIGATORIAS[i]];
         }
         resumo.baseVazia = totalRegistros === 0;
-        resumo.prontoParaCarregar = resumo.ambientePermitido && resumo.modulosDisponiveis && resumo.leituraOk && resumo.baseVazia;
+        resumo.prontoParaCarregar = resumo.baseVazia;
 
-        if (!resumo.ambientePermitido) {
-            resumo.mensagem = "Host não autorizado (" + resumo.host + "). Permitido somente em localhost ou 127.0.0.1.";
-        } else if (!resumo.baseVazia) {
+        if (!resumo.baseVazia) {
             resumo.mensagem = "A base já possui " + totalRegistros + " registro(s). O seed só pode ser carregado em uma base vazia.";
         } else {
             resumo.mensagem = "Ambiente local válido e base vazia. Pronto para executar TechTrackDemo.carregar().";
@@ -588,14 +621,14 @@
      * Popula o armazenamento local com dados fictícios de demonstração, somente se:
      *   1. Estiver em localhost ou 127.0.0.1.
      *   2. Os módulos centrais de TechTrack estiverem carregados.
-     *   3. O armazenamento puder ser lido sem erro e todas as 5 coleções estiverem vazias.
+     *   3. O armazenamento puder ser lido sem erro (sem inicializar) e todas as 5 coleções estiverem vazias.
      *   4. O usuário confirmar explicitamente via window.confirm().
      *
      * @param {string} [dataReferenciaIso] - Data opcional ("YYYY-MM-DD") para testes determinísticos.
      * @returns {object} Resultado da operação.
      */
     function carregar(dataReferenciaIso) {
-        // 1. Proteção de host local
+        // 1. Proteção de host local (antes de qualquer acesso ao armazenamento)
         var ambiente = verificarAmbienteLocal();
         if (!ambiente.permitido) {
             var msgHost = "Operação bloqueada: host \"" + ambiente.host +
@@ -616,10 +649,10 @@
             return { ok: false, motivo: "modulos_ausentes", mensagem: msgMod };
         }
 
-        // 3. Leitura central e proteção de dados existentes / corrompidos
+        // 3. Consulta sem inicialização e proteção de dados existentes / corrompidos
         var dadosAtuais;
         try {
-            dadosAtuais = global.TechTrack.carregarDados();
+            dadosAtuais = global.TechTrack.lerDadosSemInicializar();
         } catch (erroLeitura) {
             var detalheLeitura = (erroLeitura && erroLeitura.mensagem)
                 ? erroLeitura.mensagem
@@ -631,16 +664,18 @@
             return { ok: false, motivo: "erro_leitura", mensagem: msgLeitura };
         }
 
-        for (var i = 0; i < COLECOES_OBRIGATORIAS.length; i++) {
-            var col = COLECOES_OBRIGATORIAS[i];
-            if (dadosAtuais.dados[col].length > 0) {
-                var msgNaoVazia = "Operação bloqueada: a coleção '" + col +
-                    "' já possui " + dadosAtuais.dados[col].length +
-                    " registro(s). Os dados existentes foram preservados.";
-                if (global.console && global.console.warn) {
-                    global.console.warn("[TechTrackDemo]", msgNaoVazia);
+        if (dadosAtuais !== null) {
+            for (var i = 0; i < COLECOES_OBRIGATORIAS.length; i++) {
+                var col = COLECOES_OBRIGATORIAS[i];
+                if (dadosAtuais.dados[col].length > 0) {
+                    var msgNaoVazia = "Operação bloqueada: a coleção '" + col +
+                        "' já possui " + dadosAtuais.dados[col].length +
+                        " registro(s). Os dados existentes foram preservados.";
+                    if (global.console && global.console.warn) {
+                        global.console.warn("[TechTrackDemo]", msgNaoVazia);
+                    }
+                    return { ok: false, motivo: "base_nao_vazia", mensagem: msgNaoVazia };
                 }
-                return { ok: false, motivo: "base_nao_vazia", mensagem: msgNaoVazia };
             }
         }
 

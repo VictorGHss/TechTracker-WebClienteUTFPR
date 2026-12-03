@@ -1940,7 +1940,7 @@ Para agilizar testes visuais e a demonstração para o professor sem precisar ca
 3. Execute `TechTrackDemo.verificar()` para confirmar que o ambiente é local e que a base está vazia.
 4. Execute `TechTrackDemo.carregar()` e confirme na caixa `window.confirm()`. A página recarrega automaticamente exibindo **8** equipamentos, **4** operacionais, **2** em manutenção, **1** manutenção aberta, **1** atrasada, **2** garantias vencendo em 30 dias e 10 atividades recentes.
 
-> **Segurança:** o script só grava em `localhost` ou `127.0.0.1`, recusa-se a agir se houver qualquer registro existente ou dado corrompido, e utiliza exclusivamente `TechTrack.salvarDados()`.
+> **Segurança:** o bloqueio de host (`localhost` ou `127.0.0.1`) acontece antes de qualquer acesso ao armazenamento; `verificar()` e `carregar()` consultam o estado via `TechTrack.lerDadosSemInicializar()` (sem gravar nem inicializar chave ausente antecipadamente); se houver qualquer registro existente ou dado corrompido a operação é abortada; e o seed só é persistido em uma única chamada a `TechTrack.salvarDados()` **após** a confirmação explícita em `window.confirm()`.
 
 ### 6.9 QR Code
 

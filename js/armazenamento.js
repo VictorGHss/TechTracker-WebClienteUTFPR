@@ -2,7 +2,8 @@
  * armazenamento.js — TechTrack
  *
  * Responsabilidades:
- *   - Ler dados do localStorage (carregarDados).
+ *   - Ler dados do localStorage sem inicializar (lerDadosSemInicializar).
+ *   - Ler dados do localStorage inicializando se ausente (carregarDados).
  *   - Gravar dados no localStorage (salvarDados).
  *   - Converter entre objetos JavaScript e JSON.
  *   - Tratar erros de leitura, escrita e estrutura inválida.
@@ -40,31 +41,25 @@ window.TechTrack = window.TechTrack || {};
 // ─────────────────────────────────────────────
 
 /**
- * Carrega os dados do localStorage e os retorna como objeto JavaScript.
+ * Lê e valida os dados do localStorage sem criar nem gravar estrutura inicial
+ * quando a chave ainda não existe.
  *
  * Fluxo de execução:
  *   1. Tenta acessar window.localStorage — detecta indisponibilidade
  *      (SecurityError em iframes restritos, TypeError em ambientes sem
  *      Web Storage) sem realizar nenhuma escrita.
  *   2. Busca o conteúdo da chave "techtrack:data:v1" via getItem.
- *   3. Se getItem retornar null (chave inexistente), cria a estrutura
- *      inicial e a salva. Se salvarDados() falhar, o erro é propagado
- *      ao chamador — nenhum dado é retornado silenciosamente.
+ *   3. Se getItem retornar null (chave inexistente), retorna null sem gravar nada.
  *   4. Converte o texto JSON em objeto com JSON.parse.
  *      String vazia ou qualquer conteúdo não parseável resulta em
  *      erro json_invalido, preservando o conteúdo original intacto.
  *   5. Valida a estrutura recuperada.
  *   6. Retorna o objeto pronto para uso.
  *
- * Em caso de erro, lança um objeto com:
- *   { tipo, mensagem, conteudoOriginal }
- * para que o código chamador possa informar o usuário
- * sem apagar os dados acidentalmente.
- *
- * @returns {object} Dados completos do sistema.
- * @throws {object} Descrição do erro encontrado.
+ * @returns {object|null} Dados completos do sistema ou null se a chave não existir.
+ * @throws {object} Descrição do erro encontrado ({ tipo, mensagem, conteudoOriginal }).
  */
-TechTrack.carregarDados = function () {
+TechTrack.lerDadosSemInicializar = function () {
     // 1. Verificar acesso ao localStorage sem realizar nenhuma escrita.
     //    Apenas acessar a propriedade window.localStorage já lança
     //    SecurityError quando o contexto proíbe Web Storage.
@@ -98,13 +93,9 @@ TechTrack.carregarDados = function () {
     }
 
     // 3. Se getItem retornou null, a chave não existe no localStorage.
-    //    Nesse caso é seguro criar e salvar a estrutura inicial.
-    //    Se salvarDados() falhar (storage cheio), o erro é propagado —
-    //    não há retorno silencioso de dados em memória.
+    //    Retorna null sem realizar nenhuma escrita.
     if (conteudoTexto === null) {
-        var estruturaInicial = TechTrack.criarEstruturaInicial();
-        TechTrack.salvarDados(estruturaInicial); // lança erro se a gravação falhar
-        return estruturaInicial;
+        return null;
     }
 
     // 4. Converter o texto JSON em objeto JavaScript.
@@ -136,6 +127,29 @@ TechTrack.carregarDados = function () {
 
     // 6. Retornar o objeto validado.
     return objeto;
+};
+
+/**
+ * Carrega os dados do localStorage e os retorna como objeto JavaScript.
+ *
+ * Reutiliza TechTrack.lerDadosSemInicializar() e, quando a chave ainda não existe
+ * (retorno null), cria e persiste a estrutura inicial vazia.
+ *
+ * @returns {object} Dados completos do sistema.
+ * @throws {object} Descrição do erro encontrado.
+ */
+TechTrack.carregarDados = function () {
+    var objeto = TechTrack.lerDadosSemInicializar();
+    if (objeto !== null) {
+        return objeto;
+    }
+
+    // A chave não existe no localStorage: cria e salva a estrutura inicial.
+    // Se salvarDados() falhar (storage cheio), o erro é propagado —
+    // não há retorno silencioso de dados em memória.
+    var estruturaInicial = TechTrack.criarEstruturaInicial();
+    TechTrack.salvarDados(estruturaInicial);
+    return estruturaInicial;
 };
 
 // ─────────────────────────────────────────────

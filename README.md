@@ -148,9 +148,10 @@ TechTrackDemo.carregar();
 
 ### Restrições e proteções
 
-- Executa somente em `localhost` ou `127.0.0.1` (bloqueado em qualquer outro host).
-- Permite gravação apenas quando **todas as cinco coleções** (`equipamentos`, `manutencoes`, `locais`, `tecnicos`, `eventos`) estiverem vazias — nunca sobrescreve, mescla ou apaga dados existentes ou corrompidos.
-- Exige confirmação explícita via `window.confirm()` e grava o conjunto completo em uma única chamada a `TechTrack.salvarDados()`.
+- O bloqueio de host (`localhost` ou `127.0.0.1`) ocorre **antes de qualquer acesso ao armazenamento**.
+- `TechTrackDemo.verificar()` usa `TechTrack.lerDadosSemInicializar()`: nunca grava dados e não cria a chave vazia caso ela ainda não exista.
+- `TechTrackDemo.carregar()` só permite gravação quando a chave não existe ou todas as cinco coleções (`equipamentos`, `manutencoes`, `locais`, `tecnicos`, `eventos`) estão vazias — nunca sobrescreve, mescla ou apaga dados existentes ou corrompidos.
+- O carregamento exige confirmação explícita via `window.confirm()` e só persiste o seed após essa confirmação, em uma única chamada a `TechTrack.salvarDados()`. Se o usuário cancelar, nenhuma gravação ocorre e uma chave inexistente continua ausente.
 - Gera 3 locais, 4 técnicos, 8 equipamentos, 6 manutenções e 14 eventos com datas relativas ao dia atual.
 
 ---

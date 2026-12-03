@@ -1061,12 +1061,13 @@ Nenhum relatório modifica os dados armazenados nem persiste indicadores derivad
 - **Regressão Etapas 05, 06 e 07 + colisões globais:** `5 passaram, 0 falharam`.
 - *Observação:* o script original de 60 testes da Etapa 04 não está versionado no repositório e não pôde ser reexecutado diretamente.
 
-### Apoio de desenvolvimento — Ferramenta local de demonstração (Etapa 08.2)
+### Apoio de desenvolvimento — Ferramenta local de demonstração (Etapas 08.2 e 08.2.1)
 
 - **Arquivo:** `dev/seed-demonstracao.js` (isolado do produto; não referenciado por nenhum arquivo HTML e não altera o roadmap oficial).
+- **Suporte em `js/armazenamento.js` (Etapa 08.2.1):** adicionado `TechTrack.lerDadosSemInicializar()`, que lê e valida o conteúdo de `techtrack:data:v1` retornando `null` quando a chave não existe, sem nunca chamar `salvarDados()`. `TechTrack.carregarDados()` reutiliza esse método preservando seu comportamento padrão de inicialização para todas as páginas do produto.
 - **Finalidade:** popular uma base vazia em ambiente local (`localhost` ou `127.0.0.1`) via console do navegador (`TechTrackDemo.verificar()` e `TechTrackDemo.carregar()`) para testes visuais de Dashboard, listagens, detalhes, relatórios e backup JSON.
-- **Proteções:** não grava ao ser carregado, bloqueia hosts não locais, aborta preservando dados se qualquer coleção não estiver vazia ou se o armazenamento estiver corrompido, exige `window.confirm()`, não oferece reset destrutivo e persiste o conjunto completo (3 locais, 4 técnicos, 8 equipamentos, 6 manutenções e 14 eventos com datas relativas via `funcoes.js`) em uma única chamada a `TechTrack.salvarDados()`.
+- **Proteções:** não grava ao ser carregado; bloqueia hosts não locais antes de qualquer acesso ao armazenamento; `verificar()` não realiza gravações nem inicializa chave ausente; `carregar()` usa `TechTrack.lerDadosSemInicializar()`, aborta preservando dados se qualquer coleção não estiver vazia ou se o armazenamento estiver corrompido, exige `window.confirm()`, não grava nada se cancelado, não oferece reset destrutivo e só persiste o conjunto completo (3 locais, 4 técnicos, 8 equipamentos, 6 manutenções e 14 eventos com datas relativas via `funcoes.js`) após confirmação em uma única chamada a `TechTrack.salvarDados()`.
 - **Validação:** o conjunto gerado é aprovado integralmente por `validarBackupCompleto()` (incluindo proteção de mapas da Etapa 08.1) e produz os indicadores esperados (`8` equipamentos, `4` operacionais, `2` em manutenção, `1` aberta, `1` atrasada, `2` garantias vencendo em 30 dias; custos: `5` registros somando `R$ 640,50`).
-- **Testes automatizados (Node.js):** `11 passaram, 0 falharam` na suíte dedicada da Etapa 08.2 + `25 passaram, 0 falharam` na Etapa 08/08.1 + `5 passaram, 0 falharam` na regressão das Etapas 05–07.
+- **Testes automatizados (Node.js):** `18 passaram, 0 falharam` na suíte dedicada da Etapa 08.2/08.2.1 + `25 passaram, 0 falharam` na Etapa 08/08.1 + `5 passaram, 0 falharam` na regressão das Etapas 05–07.
 
 *Última atualização: Etapa 08 — Relatórios e backup.*
