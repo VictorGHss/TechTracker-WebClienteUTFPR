@@ -1912,6 +1912,36 @@ async function importarBackupJson() {
 - A geração de **QR Code e etiquetas** para cada equipamento em `equipamento.html` será implementada na **Etapa 09**.
 - O refinamento final e preparação da apresentação ficam na **Etapa 10**.
 
+---
+
+#### Ferramenta auxiliar de dados de demonstração (`dev/seed-demonstracao.js`)
+
+Para agilizar testes visuais e a demonstração para o professor sem precisar cadastrar tudo manualmente do zero, existe o script auxiliar `dev/seed-demonstracao.js`. Ele **não é carregado automaticamente** em nenhuma página HTML e não faz parte do produto final — é apenas uma ferramenta de apoio local executada pelo console do navegador.
+
+**Composição dos dados fictícios gerados (com datas dinâmicas relativas ao dia atual):**
+
+| Coleção | Quantidade | Destaques |
+|---|---:|---|
+| Locais | 3 | Matriz, Unidade Administrativa e Laboratório de Informática |
+| Técnicos | 4 | 3 ativos e 1 inativo vinculado a manutenção histórica concluída |
+| Equipamentos | 8 | Todas as 5 categorias; 6 ativos (4 operacionais + 2 em manutenção), 1 inativo, 1 descartado; garantias vencida, vencendo hoje, em 15 dias, vigentes e sem garantia |
+| Manutenções | 6 | 1 aberta atrasada (sem custo), 1 em andamento futura, 3 concluídas (incluindo equipamento inativo/técnico inativo e equipamento descartado) e 1 cancelada com custo `R$ 0,00` |
+| Eventos | 14 | Todos os 8 tipos oficiais, permitindo testar ordenação e limite de 10 atividades no Dashboard e datas de conclusão no relatório de custos |
+
+**Como usar na demonstração local (ex.: `http://127.0.0.1:8000/`):**
+
+1. Abra `index.html` com a base vazia e pressione **F12** (aba **Console**).
+2. Injete o script manualmente:
+   ```javascript
+   var script = document.createElement("script");
+   script.src = "/dev/seed-demonstracao.js";
+   document.head.appendChild(script);
+   ```
+3. Execute `TechTrackDemo.verificar()` para confirmar que o ambiente é local e que a base está vazia.
+4. Execute `TechTrackDemo.carregar()` e confirme na caixa `window.confirm()`. A página recarrega automaticamente exibindo **8** equipamentos, **4** operacionais, **2** em manutenção, **1** manutenção aberta, **1** atrasada, **2** garantias vencendo em 30 dias e 10 atividades recentes.
+
+> **Segurança:** o script só grava em `localhost` ou `127.0.0.1`, recusa-se a agir se houver qualquer registro existente ou dado corrompido, e utiliza exclusivamente `TechTrack.salvarDados()`.
+
 ### 6.9 QR Code
 
 *A ser preenchido na etapa 09 — QR Code e etiquetas.*

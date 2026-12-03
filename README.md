@@ -119,6 +119,42 @@ A abertura direta via `file://` (clicando duas vezes no arquivo) pode funcionar 
 
 ---
 
+## Ferramenta local de dados de demonstração (desenvolvimento)
+
+Para facilitar testes visuais e apresentações locais, o repositório inclui o script auxiliar `dev/seed-demonstracao.js`. Ele **não faz parte das funcionalidades do produto** e **não é carregado por nenhuma página HTML**.
+
+### Como carregar manualmente pelo console do navegador
+
+1. Inicie um servidor estático local (por exemplo, em `http://127.0.0.1:8000/`) e abra o Dashboard (`index.html`).
+2. Abra o **Console** das ferramentas do desenvolvedor (**F12**) e carregue o script:
+
+```javascript
+var script = document.createElement("script");
+script.src = "/dev/seed-demonstracao.js";
+document.head.appendChild(script);
+```
+
+3. Verifique o estado atual do ambiente e da base (somente leitura):
+
+```javascript
+TechTrackDemo.verificar();
+```
+
+4. Se o ambiente for local e todas as cinco coleções estiverem vazias, carregue os dados fictícios:
+
+```javascript
+TechTrackDemo.carregar();
+```
+
+### Restrições e proteções
+
+- Executa somente em `localhost` ou `127.0.0.1` (bloqueado em qualquer outro host).
+- Permite gravação apenas quando **todas as cinco coleções** (`equipamentos`, `manutencoes`, `locais`, `tecnicos`, `eventos`) estiverem vazias — nunca sobrescreve, mescla ou apaga dados existentes ou corrompidos.
+- Exige confirmação explícita via `window.confirm()` e grava o conjunto completo em uma única chamada a `TechTrack.salvarDados()`.
+- Gera 3 locais, 4 técnicos, 8 equipamentos, 6 manutenções e 14 eventos com datas relativas ao dia atual.
+
+---
+
 ## Documentação
 
 | Arquivo                    | Conteúdo                                                        |
