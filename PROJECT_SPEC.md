@@ -517,8 +517,8 @@ techtrack:data:v1
 - [ ] Não é possível ter duas manutenções ativas para o mesmo equipamento.
 - [ ] A situação operacional do equipamento muda automaticamente com a manutenção.
 - [ ] O histórico registra automaticamente todos os eventos previstos.
-- [ ] A exportação gera um arquivo JSON com todos os dados.
-- [ ] A importação com arquivo inválido não altera os dados existentes.
+- [x] A exportação gera um arquivo JSON com todos os dados.
+- [x] A importação com arquivo inválido não altera os dados existentes.
 - [ ] QR Code é gerado e pode ser baixado para qualquer equipamento. *(funcionalidade adicional)*
 - [ ] A aplicação funciona sem conexão com internet.
 - [ ] A aplicação é utilizável em celulares a partir de 360px de largura.
@@ -540,7 +540,7 @@ techtrack:data:v1
 | 05    | CRUD de equipamentos                             | ✅ Concluída   |
 | 06    | CRUD de manutenções                              | ✅ Concluída   |
 | 07    | Dashboard e histórico                            | ✅ Concluída   |
-| 08    | Relatórios e backup                              | 🔧 Pendente    |
+| 08    | Relatórios e backup                              | ✅ Concluída   |
 | 09    | QR Code e etiquetas                              | 🔧 Pendente    |
 | 10    | Testes, refinamento e preparação da apresentação | 🔧 Pendente    |
 
@@ -1021,4 +1021,44 @@ Nenhum indicador é persistido no `localStorage`. Todos são derivados a partir 
 - **Regressão Etapa 05 (`js/equipamentos.js`):** `32 passaram, 0 falharam`.
 - **Regressão Etapa 06 (`js/manutencoes.js` após refatoração de atraso):** `24 passaram, 0 falharam` (52 cenários).
 
-*Última atualização: Etapa 07 — Dashboard e histórico.*
+---
+
+## 26. Notas técnicas da Etapa 08
+
+### Arquivos criados e atualizados
+
+- **`js/relatorios.js`** (criado) — módulo exclusivo de `relatorios.html`, responsável pela renderização somente leitura dos quatro relatórios gerenciais, exportação do backup JSON completo, validação integral e restauração segura mediante confirmação explícita.
+- **`relatorios.html`** (atualizado) — adicionados `#feedback-relatorios`, `#feedback-backup`, resumo de custos (`#resumo-custos`, `#total-custos-valor`, `#total-custos-quantidade`), mensagens reais de estado vazio, organização das áreas de exportação/importação (`.backup-areas`) e carregamento de `js/relatorios.js` com `defer` após `dados.js`, `funcoes.js` e `armazenamento.js`.
+- **`css/style.css`** (atualizado) — adicionadas badges de garantia (`.badge-garantia-vencida`, `.badge-garantia-proxima`, `.badge-garantia-vigente`), resumo de custos (`.resumo-custos*`) e grid responsivo `.backup-areas`, preservando todos os breakpoints existentes (1440px, 768px, 400px e 360px).
+
+### Relatórios gerenciais implementados (somente leitura)
+
+Nenhum relatório modifica os dados armazenados nem persiste indicadores derivados:
+
+1. **Relatório de equipamentos (`#relatorio-equipamentos`):** lista todos os equipamentos cadastrados independentemente da situação administrativa, resolvendo `localId` em `dados.dados.locais`, exibindo categoria em português, datas via `TechTrack.formatarData()` e situação operacional calculada dinamicamente via `TechTrack.calcularSituacaoOperacional()` (**RN-08**).
+2. **Relatório de manutenções (`#relatorio-manutencoes`):** lista todas as manutenções (`aberta`, `em_andamento`, `concluida` e `cancelada`), resolvendo `equipamentoId` e `tecnicoId`, exibindo `Sem prazo` quando ausente e aplicando **RN-09** via `TechTrack.manutencaoEstaAtrasada()` para exibir `.badge-atrasada` somente em ordens ativas vencidas.
+3. **Relatório de custos (`#relatorio-custos`):** filtra manutenções com campo `custo` numérico, finito e `>= 0` (incluindo custo `0`, sem confundir com ausente). Calcula o total somando apenas custos válidos, conta a quantidade de manutenções com custo informado e formata em Real brasileiro (`Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" })`). A coluna **Conclusão** não cria campo novo na entidade: consulta o evento `manutencao_concluida` mais recente pelo `manutencaoId` em `dados.dados.eventos` (formatado com `TechTrack.formatarDataHora()`), usando fallbacks `Concluída`, `Cancelada` ou `Não concluída`. Sem registros de custo, exibe estado vazio e resumo com `R$ 0,00` e `0`.
+4. **Relatório de garantias (`#relatorio-garantias`):** lista apenas equipamentos com `dataGarantia` preenchida e válida segundo `TechTrack.dataIsoValida()`. Classifica sem duplicar a **RN-10**:
+   - **Vencida:** `dataGarantia < hoje` (`.badge-garantia-vencida`).
+   - **Vence em até 30 dias:** `TechTrack.garantiaProximaDoVencimento(equipamento)` — intervalo inclusivo `hoje <= dataGarantia <= hoje + 30 dias` (`.badge-garantia-proxima`).
+   - **Vigente:** data válida posterior ao limite de 30 dias (`.badge-garantia-vigente`).
+
+### Exportação e importação de backup JSON
+
+- **Exportação (`exportarBackupJson`):** lê o objeto completo atual via `TechTrack.carregarDados()`, serializa exatamente o envelope `{ versao, atualizadoEm, dados: { equipamentos, manutencoes, locais, tecnicos, eventos } }` com `JSON.stringify(dados, null, 2)`, gera um `Blob` (`application/json;charset=utf-8`), dispara o download como `techtrack-backup.json` e limpa o elemento `<a>` temporário e a URL com `URL.revokeObjectURL()`. Não modifica os dados salvos.
+- **Validação completa (`validarBackupCompleto`):** valida sem mutar o objeto importado e sem descartar propriedades adicionais válidas:
+  - Envelope raiz não nulo/não array, `versao === TechTrack.VERSAO_DADOS`, `atualizadoEm` válido, `dados` objeto com as 5 coleções como arrays.
+  - IDs como string não vazia e únicos em cada coleção.
+  - Campos obrigatórios, tipos, enums e datas válidas de `locais`, `tecnicos`, `equipamentos`, `manutencoes` e `eventos`.
+  - Unicidade normalizada de `patrimonio` (RN-01) e `numeroSerie` quando preenchido (RN-02).
+  - Integridade referencial: `equipamento.localId` em `locais`, `manutencao.equipamentoId` em `equipamentos`, `manutencao.tecnicoId` em `tecnicos` (aceitando técnico inativo e equipamento inativo/descartado em histórico), e eventos nos 8 tipos permitidos com referências válidas e consistência entre `evento.equipamentoId` e `manutencao.equipamentoId`.
+  - Regra **RN-05**: rejeita backups com mais de uma manutenção `aberta` ou `em_andamento` para o mesmo equipamento.
+- **Restauração, confirmação e recuperação (`importarBackupJson`):** lê o arquivo assincronamente com `await arquivo.text()` (`async/await`), bloqueia execuções concorrentes em duplo clique, valida tudo antes de qualquer alteração, exige confirmação explícita via `window.confirm()` exibindo o resumo das 5 coleções e realiza a substituição integral em uma única chamada a `TechTrack.salvarDados(objetoImportado)`. Em qualquer falha (leitura, JSON inválido, validação, cancelamento ou `QuotaExceededError`), os dados atuais permanecem preservados. Mesmo quando a leitura inicial do `localStorage` falha (armazenamento corrompido), a área de importação permanece habilitada para permitir a recuperação completa do sistema.
+
+### Testes executados (Node.js) — Etapa 08
+
+- **Etapa 08 (22 blocos cobrindo os 75 cenários especificados + round-trip exportação/importação + integridade estática de DOM, scripts e ausência de `innerHTML`):** `22 passaram, 0 falharam`.
+- **Regressão Etapas 05, 06 e 07 + colisões globais:** `5 passaram, 0 falharam`.
+- *Observação:* o script original de 60 testes da Etapa 04 não está versionado no repositório e não pôde ser reexecutado diretamente.
+
+*Última atualização: Etapa 08 — Relatórios e backup.*

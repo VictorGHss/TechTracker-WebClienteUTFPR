@@ -55,6 +55,14 @@
 
     <main id="conteudo-principal">
 
+      <p
+        id="feedback-relatorios"
+        class="mensagem-feedback"
+        role="status"
+        aria-live="polite"
+        hidden
+      ></p>
+
       <!-- ================================================================ -->
       <!-- SEÇÃO: Relatório de equipamentos                                  -->
       <!-- ================================================================ -->
@@ -65,7 +73,7 @@
         </p>
 
         <p class="estado-vazio" id="msg-sem-dados-equip">
-          Os dados do relatório de equipamentos serão exibidos aqui quando a Etapa 08 for implementada.
+          Nenhum equipamento cadastrado no sistema.
         </p>
 
         <div class="tabela-wrapper" id="wrapper-rel-equipamentos" hidden>
@@ -98,7 +106,7 @@
         </p>
 
         <p class="estado-vazio" id="msg-sem-dados-manut">
-          Os dados do relatório de manutenções serão exibidos aqui quando a Etapa 08 for implementada.
+          Nenhuma manutenção cadastrada no sistema.
         </p>
 
         <div class="tabela-wrapper" id="wrapper-rel-manutencoes" hidden>
@@ -129,8 +137,19 @@
           Resumo dos custos registrados nas ordens de manutenção.
         </p>
 
+        <div id="resumo-custos" class="resumo-custos" aria-label="Resumo de custos de manutenção">
+          <div class="resumo-custos-item">
+            <span class="resumo-custos-label">Total de custos registrados</span>
+            <strong class="resumo-custos-valor" id="total-custos-valor">—</strong>
+          </div>
+          <div class="resumo-custos-item">
+            <span class="resumo-custos-label">Manutenções com custo informado</span>
+            <strong class="resumo-custos-valor" id="total-custos-quantidade">—</strong>
+          </div>
+        </div>
+
         <p class="estado-vazio" id="msg-sem-dados-custos">
-          Os dados do relatório de custos serão exibidos aqui quando a Etapa 08 for implementada.
+          Nenhuma manutenção com custo registrado no sistema.
         </p>
 
         <div class="tabela-wrapper" id="wrapper-rel-custos" hidden>
@@ -160,7 +179,7 @@
         </p>
 
         <p class="estado-vazio" id="msg-sem-dados-garantias">
-          Os dados do relatório de garantias serão exibidos aqui quando a Etapa 08 for implementada.
+          Nenhum equipamento com data de garantia válida cadastrada.
         </p>
 
         <div class="tabela-wrapper" id="wrapper-rel-garantias" hidden>
@@ -191,28 +210,34 @@
           A importação valida o arquivo antes de substituir qualquer dado existente.
         </p>
 
-        <p class="estado-vazio" id="msg-backup-pendente">
-          As funções de exportação e importação de dados serão implementadas na Etapa 08.
-        </p>
+        <p
+          id="feedback-backup"
+          class="mensagem-feedback"
+          role="status"
+          aria-live="polite"
+          hidden
+        ></p>
 
-        <!-- Área de exportação — botão e link de download serão ativados pelo relatorios.js -->
-        <div id="area-exportacao" hidden>
-          <h4>Exportar dados</h4>
-          <p>Gera um arquivo <code>techtrack-backup.json</code> com todos os dados atuais do sistema.</p>
-          <button type="button" id="btn-exportar" disabled>Exportar backup</button>
-        </div>
+        <div class="backup-areas">
+          <!-- Área de exportação — botão ativado pelo relatorios.js após leitura válida -->
+          <div id="area-exportacao">
+            <h4>Exportar dados</h4>
+            <p>Gera um arquivo <code>techtrack-backup.json</code> com todos os dados atuais do sistema.</p>
+            <button type="button" id="btn-exportar" disabled>Exportar backup</button>
+          </div>
 
-        <!-- Área de importação — campo de arquivo será ativado pelo relatorios.js -->
-        <div id="area-importacao" hidden>
-          <h4>Importar dados</h4>
-          <p>
-            Selecione um arquivo de backup gerado pelo TechTrack.
-            O sistema validará o arquivo antes de qualquer alteração.
-            Os dados atuais serão preservados caso o arquivo seja inválido.
-          </p>
-          <label for="campo-arquivo-backup">Arquivo de backup (.json)</label>
-          <input type="file" id="campo-arquivo-backup" accept=".json" disabled>
-          <button type="button" id="btn-importar" disabled>Importar backup</button>
+          <!-- Área de importação — permanece disponível inclusive para recuperação -->
+          <div id="area-importacao">
+            <h4>Importar dados</h4>
+            <p>
+              Selecione um arquivo de backup gerado pelo TechTrack.
+              O sistema validará o arquivo antes de qualquer alteração.
+              Os dados atuais serão preservados caso o arquivo seja inválido.
+            </p>
+            <label for="campo-arquivo-backup">Arquivo de backup (.json)</label>
+            <input type="file" id="campo-arquivo-backup" accept=".json">
+            <button type="button" id="btn-importar">Importar backup</button>
+          </div>
         </div>
       </section>
 
@@ -227,6 +252,6 @@
   <script src="js/dados.js" defer></script>
   <script src="js/funcoes.js" defer></script>
   <script src="js/armazenamento.js" defer></script>
-  <!-- relatorios.js será adicionado na Etapa 08 -->
+  <script src="js/relatorios.js" defer></script>
 </body>
 </html>

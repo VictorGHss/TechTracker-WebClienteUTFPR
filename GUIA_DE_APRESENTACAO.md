@@ -1733,9 +1733,184 @@ try {
 - Os **relatórios tabulares** (inventário, categorias, locais, custos e garantias detalhadas) e o **backup em JSON** serão implementados na **Etapa 08**.
 - A geração de **QR Code e etiquetas** para os equipamentos será implementada na **Etapa 09**.
 
-### 6.8 Relatórios e Backup
+### 6.8 Relatórios e Backup ✅ Etapa 08
 
-*A ser preenchido na etapa 08 — Relatórios e backup.*
+A Etapa 08 implementa a página `relatorios.html` com o módulo `js/relatorios.js`, reunindo os quatro relatórios gerenciais em modo **somente leitura** e as operações completas de **exportação** e **restauração (importação) de backup JSON**.
+
+---
+
+#### Como as tabelas são renderizadas a partir dos arrays e relacionamentos
+
+Cada relatório lê os dados centralizados via `TechTrack.carregarDados()` e percorre os arrays usando `document.createElement()`, `appendChild()` e `textContent` (sem `innerHTML`, protegendo contra XSS). Como os registros se relacionam por ID, a função auxiliar `buscarPorIdRelatorios()` resolve o nome do local (`localId`), a identificação do equipamento (`equipamentoId`) e o nome do técnico (`tecnicoId`) na hora de montar cada linha:
+
+```javascript
+for (var i = 0; i < equipamentos.length; i++) {
+    var equip = equipamentos[i];
+    var local = buscarPorIdRelatorios(locais, equip.localId);
+    var nomeLocal = local ? local.nome : "Local não encontrado";
+    var situacaoOp = TechTrack.calcularSituacaoOperacional(equip, manutencoes);
+    // monta <tr> com createElement e textContent...
+}
+```
+
+- **Relatório de equipamentos:** lista todos os ativos (ativos, inativos e descartados) e calcula a situação operacional em tempo de execução (**RN-08**), sem gravar esse valor no equipamento.
+- **Relatório de manutenções:** lista todos os estados (`aberta`, `em_andamento`, `concluida` e `cancelada`), exibe `Sem prazo` quando não há data e reutiliza `TechTrack.manutencaoEstaAtrasada()` (**RN-09**) para exibir a badge `.badge-atrasada` somente em ordens ativas vencidas.
+
+---
+
+#### Relatório de custos: soma, BRL e data de conclusão pelo histórico
+
+O relatório de custos percorre `dados.dados.manutencoes` e inclui toda manutenção com `custo` numérico, finito e maior ou igual a zero — **incluindo custo `0`**, sem confundi-lo com custo ausente. O total e a quantidade são derivados em tempo de execução e formatados em Real brasileiro com `Intl.NumberFormat`:
+
+```javascript
+function calcularRelatorioCustos(dados) {
+    var manutencoes = dados.dados.manutencoes;
+    var itens = [];
+    var total = 0;
+
+    for (var i = 0; i < manutencoes.length; i++) {
+        var man = manutencoes[i];
+        if (man && typeof man.custo === "number" && isFinite(man.custo) && man.custo >= 0) {
+            itens.push(man);
+            total += man.custo;
+        }
+    }
+
+    return { itens: itens, total: total, quantidade: itens.length };
+}
+```
+
+Como a entidade Manutenção não possui campo próprio de data de conclusão, `obterTextoConclusaoManutencao()` consulta `dados.dados.eventos` procurando o evento `manutencao_concluida` mais recente com o mesmo `manutencaoId` e formata com `TechTrack.formatarDataHora()` (usando fallbacks `Concluída`, `Cancelada` ou `Não concluída`).
+
+---
+
+#### Classificação de garantias sem duplicar a RN-10
+
+O relatório de garantias inclui apenas equipamentos com `dataGarantia` válida (`TechTrack.dataIsoValida()`), classificando em três estados e reutilizando `TechTrack.garantiaProximaDoVencimento()` (**RN-10**):
+
+```javascript
+function classificarGarantiaEquipamento(equipamento, dataReferenciaIso) {
+    if (!equipamento || typeof equipamento.dataGarantia !== "string") {
+        return null;
+    }
+    var garantiaIso = equipamento.dataGarantia.trim();
+    if (!TechTrack.dataIsoValida(garantiaIso)) {
+        return null;
+    }
+    var hojeIso = (dataReferenciaIso && TechTrack.dataIsoValida(dataReferenciaIso))
+        ? dataReferenciaIso.trim()
+        : TechTrack.obterDataAtualIsoLocal();
+
+    if (garantiaIso < hojeIso) {
+        return "vencida";
+    }
+    if (TechTrack.garantiaProximaDoVencimento(equipamento, hojeIso)) {
+        return "proxima";
+    }
+    return "vigente";
+}
+```
+
+---
+
+#### Exportação de backup JSON com `JSON.stringify`, `Blob` e download
+
+A exportação gera o arquivo `techtrack-backup.json` contendo **exatamente o envelope completo** (`versao`, `atualizadoEm` e `dados` com as 5 coleções), sem adicionar indicadores calculados nem alterar os dados armazenados:
+
+```javascript
+var conteudoJson = JSON.stringify(dados, null, 2);
+var blob = new Blob([conteudoJson], { type: "application/json;charset=utf-8" });
+urlTemporaria = URL.createObjectURL(blob);
+
+linkDownload = document.createElement("a");
+linkDownload.href = urlTemporaria;
+linkDownload.download = "techtrack-backup.json";
+linkDownload.hidden = true;
+
+document.body.appendChild(linkDownload);
+linkDownload.click();
+```
+
+No bloco `finally`, o link temporário é removido do DOM e `URL.revokeObjectURL(urlTemporaria)` libera a memória do navegador.
+
+---
+
+#### Importação assíncrona (`File.text` + `async/await`), validação e `window.confirm()`
+
+Ler um arquivo selecionado pelo usuário no `<input type="file">` é uma operação **genuinamente assíncrona** — diferente do `localStorage`, que é síncrono. Por isso, `importarBackupJson()` usa `async/await` com `await arquivo.text()` (que retorna uma `Promise` com o conteúdo textual do arquivo):
+
+```javascript
+async function importarBackupJson() {
+    if (importacaoBackupEmAndamento) { return; }
+    // ...
+    var conteudoTexto = await arquivo.text();
+    var objetoImportado = JSON.parse(conteudoTexto);
+
+    var validacao = validarBackupCompleto(objetoImportado);
+    if (!validacao.valido) {
+        // Rejeita sem tocar nos dados atuais
+        return;
+    }
+
+    var confirmado = window.confirm(montarMensagemConfirmacaoBackup(objetoImportado));
+    if (!confirmado) {
+        return;
+    }
+
+    TechTrack.salvarDados(objetoImportado);
+    // Recarrega e renderiza os quatro relatórios
+}
+```
+
+**Pontos críticos de segurança e integridade:**
+
+1. **Validação integral antes de salvar (`validarBackupCompleto`):** verifica envelope, versão (`TechTrack.VERSAO_DADOS`), presença das 5 coleções, IDs únicos, campos obrigatórios, enums, datas, unicidade de patrimônio (RN-01) e número de série (RN-02), integridade referencial entre entidades/eventos e regra **RN-05** (sem duas manutenções ativas no mesmo equipamento), sem modificar o objeto analisado.
+2. **Substituição integral mediante confirmação:** a importação **substitui integralmente** todos os dados salvos no navegador após validação e confirmação explícita em `window.confirm()`, em uma única chamada a `TechTrack.salvarDados()`. Não existe importação parcial nem mesclagem.
+3. **Preservação em caso de erro:** se o JSON estiver malformado, se houver qualquer inconsistência de relacionamento, se o usuário cancelar a confirmação ou se ocorrer `QuotaExceededError`, nenhum dado atual é alterado.
+4. **Recuperação de armazenamento corrompido:** mesmo quando `TechTrack.carregarDados()` falha na abertura da página, a área de importação permanece habilitada (enquanto a exportação fica desabilitada), permitindo restaurar o sistema a partir de um backup válido.
+
+---
+
+#### Conceitos das aulas aplicados na Etapa 08
+
+| Conceito da aula | Onde aparece na Etapa 08 |
+|---|---|
+| Arrays, objetos e funções (aula 7) | Resolução de relacionamentos, agregação de custos, validação de integridade |
+| Internacionalização e datas (aula 7) | `Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" })` e datas ISO locais |
+| DOM seguro e eventos (aulas 8.1 e 8.2) | `createElement`, `appendChild`, `textContent` (sem `innerHTML`), `addEventListener("click")` |
+| JSON (aula 9.1) | `JSON.stringify(dados, null, 2)` na exportação e `JSON.parse()` na importação |
+| Web Storage (aula 9.2) | Persistência centralizada com `TechTrack.carregarDados()` e `TechTrack.salvarDados()` |
+| File API, Blob, Promises e `async/await` (aula 9.2) | `new Blob()`, `URL.createObjectURL()`, `await arquivo.text()` e tratamento de erros com `try/catch/finally` |
+
+---
+
+#### Roteiro de demonstração — Relatórios e Backup
+
+1. Abrir `relatorios.html` com equipamentos, manutenções (incluindo uma com custo `0` e outra concluída com custo positivo) e garantias cadastradas — mostrar as quatro tabelas populadas, o resumo de custos em Real brasileiro e as badges de garantia (`Vencida`, `Vence em até 30 dias` e `Vigente`).
+2. Na seção **Backup e restauração**, clicar em **Exportar backup** — mostrar o download de `techtrack-backup.json` e abrir o arquivo para exibir o envelope JSON indentado com as 5 coleções.
+3. Tentar importar um arquivo `.json` corrompido ou com referência quebrada — mostrar a mensagem de erro clara e confirmar que os dados na tela permanecem intactos.
+4. Selecionar o `techtrack-backup.json` válido, clicar em **Importar backup** e clicar em **Cancelar** na janela `window.confirm()` — mostrar o aviso de cancelamento sem alterar nada.
+5. Repetir clicando em **OK** na confirmação — mostrar a restauração concluída e todos os relatórios atualizados automaticamente.
+
+---
+
+#### Possíveis perguntas do professor e respostas
+
+- **Por que `async/await` foi usado na importação de backup e não no `localStorage`?**
+  Porque `localStorage.getItem/setItem` são operações síncronas (executam na hora), enquanto ler um arquivo do disco do usuário com `arquivo.text()` é assíncrono e retorna uma `Promise`. Usar `async/await` deixa o fluxo sequencial e legível com `try/catch`.
+- **O que acontece se o arquivo JSON importado tiver um equipamento apontando para um local que não existe?**
+  `validarBackupCompleto()` detecta a quebra de integridade referencial, rejeita o arquivo inteiro antes de pedir confirmação e preserva todos os dados atualmente salvos no navegador.
+- **A importação junta os dados novos com os antigos?**
+  Não. A importação realiza uma **restauração integral** de todas as 5 coleções em uma única gravação em `TechTrack.salvarDados()`, somente após validação completa e confirmação explícita do usuário.
+- **Como o relatório de custos descobre a data de conclusão se a manutenção não tem campo `dataConclusao`?**
+  Consultando `dados.dados.eventos` em busca do evento `manutencao_concluida` mais recente vinculado àquele `manutencaoId`. Assim não duplicamos informação nem inventamos campos fora do modelo.
+
+---
+
+#### Limitações atuais (previstas para as próximas etapas)
+
+- A geração de **QR Code e etiquetas** para cada equipamento em `equipamento.html` será implementada na **Etapa 09**.
+- O refinamento final e preparação da apresentação ficam na **Etapa 10**.
 
 ### 6.9 QR Code
 
@@ -1988,11 +2163,11 @@ Usar Bootstrap ou Tailwind geraria o estilo automaticamente, mas o código CSS r
 | 05    | CRUD de equipamentos                             | ✅ Concluída    |
 | 06    | CRUD de manutenções                              | ✅ Concluída    |
 | 07    | Dashboard e histórico                            | ✅ Concluída    |
-| 08    | Relatórios e backup                              | 🔧 Pendente    |
+| 08    | Relatórios e backup                              | ✅ Concluída   |
 | 09    | QR Code e etiquetas                              | 🔧 Pendente    |
 | 10    | Testes, refinamento e preparação da apresentação | 🔧 Pendente    |
 
 ---
 
-*Última atualização: Etapa 07 — Dashboard e histórico.*
+*Última atualização: Etapa 08 — Relatórios e backup.*
 *Este documento será expandido a cada etapa de implementação.*

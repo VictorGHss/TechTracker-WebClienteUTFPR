@@ -48,7 +48,7 @@ TechTrack/
 │   ├── equipamentos.js     # CRUD de equipamentos, filtros, histórico e detalhes ✅
 │   ├── manutencoes.js      # CRUD de manutenções, atrasos, filtros e histórico ✅
 │   ├── dashboard.js        # Indicadores calculados do painel e atividades recentes ✅
-│   └── relatorios.js       # Relatórios e backup (Etapa 08)
+│   └── relatorios.js       # Relatórios gerenciais e backup JSON ✅
 │
 └── assets/
     └── imagens/
@@ -94,7 +94,7 @@ TechTrack/
 | 05    | CRUD de equipamentos                             | ✅ Concluída   |
 | 06    | CRUD de manutenções                              | ✅ Concluída   |
 | 07    | Dashboard e histórico                            | ✅ Concluída   |
-| 08    | Relatórios e backup                              | 🔧 Pendente    |
+| 08    | Relatórios e backup                              | ✅ Concluída   |
 | 09    | QR Code e etiquetas                              | 🔧 Pendente    |
 | 10    | Testes, refinamento e preparação da apresentação | 🔧 Pendente    |
 
@@ -115,7 +115,7 @@ A forma recomendada é usar um servidor estático local, como a extensão **Live
 
 A abertura direta via `file://` (clicando duas vezes no arquivo) pode funcionar na maioria dos navegadores, mas o comportamento do localStorage pode variar. Recomenda-se o servidor estático local para evitar inconsistências.
 
-> **Situação atual (Etapa 07 concluída):** a camada de dados, cadastros auxiliares (`cadastros.js`), equipamentos (`equipamentos.js`), manutenções (`manutencoes.js`) e o **Dashboard com histórico global** (`dashboard.js`) estão funcionando via `localStorage` — com todos os 6 indicadores calculados dinamicamente (RN-08, RN-09 e RN-10 centralizadas em `funcoes.js`), listagem das 10 atividades mais recentes com links seguros e tratamento de erros sem zeros falsos. Os relatórios tabulares e o backup JSON serão implementados na Etapa 08.
+> **Situação atual (Etapa 08 concluída):** a camada de dados, cadastros auxiliares (`cadastros.js`), equipamentos (`equipamentos.js`), manutenções (`manutencoes.js`), Dashboard com histórico global (`dashboard.js`) e os **Relatórios gerenciais com backup JSON** (`relatorios.js`) estão funcionando 100% no frontend via `localStorage` — com relatórios de equipamentos, manutenções, custos (em BRL com conclusão via histórico) e garantias (RN-10), além de exportação do envelope JSON completo (`techtrack-backup.json`) e importação assíncrona com validação integral, confirmação explícita e recuperação de armazenamento corrompido. A geração de QR Code e etiquetas será implementada na Etapa 09.
 
 ---
 
